@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
 """Fallback applier when ansible is not installed (or as the default path).
 
-Secrets: if /etc/lab-host/secrets.env exists it is loaded into os.environ
-before tasks run (KEY=VALUE lines, parsed literally). Tasks read secrets with
-os.environ and must never print values.
+Per-VM data: if /etc/lab-host/secrets.env exists it is loaded into os.environ
+before tasks run (KEY=VALUE lines, parsed literally); /etc/lab-host/instance.env
+(the non-secret twin: STATION, STUDENT_ID, GATEWAY_URL, ...) is loaded the
+same way. Tasks read these via the helpers in tasks/_labhost.py and must never
+print secret values.
 
 Runs every script in python/tasks/ in name order. Each task must be
-idempotent and tolerant of missing secrets (skip, don't crash).
+idempotent and tolerant of missing data (skip, don't crash).
 """
 import os
 import runpy
 import sys
 from pathlib import Path
-from shlex import quote
 
 HERE = Path(__file__).resolve().parent
 TASKS = HERE / "tasks"
 SECRETS = Path("/etc/lab-host/secrets.env")
+INSTANCE = Path("/etc/lab-host/instance.env")
 
 
-def load_secrets() -> int:
-    """Load the local secrets file into the environment; returns key count."""
-    if not SECRETS.is_file():
+def load_env_file(path: Path) -> int:
+    """Load a KEY=VALUE file into the environment; returns key count."""
+    if not path.is_file():
         return 0
     loaded = 0
-    for line in SECRETS.read_text().splitlines():
+    for line in path.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -36,11 +38,17 @@ def load_secrets() -> int:
 
 
 def main() -> int:
-    n_secrets = load_secrets()
+    n_secrets = load_env_file(SECRETS)
     if n_secrets:
         print(f"apply.py: {n_secrets} secret key(s) loaded from {SECRETS}")
     else:
         print(f"apply.py: no secrets file at {SECRETS} (tasks that need one will skip)")
+    n_instance = load_env_file(INSTANCE)
+    if n_instance:
+        print(f"apply.py: {n_instance} instance key(s) loaded from {INSTANCE}")
+    else:
+        print(f"apply.py: no instance file at {INSTANCE} "
+              "(tasks skip cleanly; the motd says 'not provisioned')")
     scripts = sorted(
         f for f in os.listdir(TASKS)
         if f.endswith(".py") and not f.startswith("_")

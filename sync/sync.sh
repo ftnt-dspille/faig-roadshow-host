@@ -11,6 +11,8 @@ BRANCH=main
 
 log() { echo "$(date -Is) lab-sync: $*" | tee -a "$LOG"; }
 
+# ENV_FILE path is a variable by design
+# shellcheck disable=SC1090
 [ -f "$ENV_FILE" ] && . "$ENV_FILE"
 MIRROR_URL="${MIRROR_URL:-}"
 
@@ -45,9 +47,13 @@ fi
 # Secrets contract: /etc/lab-host/secrets.env (root-only, KEY=VALUE lines,
 # parsed literally - values may contain any printable character). Exported to
 # the apply environment only; never logged.
-load_secrets() {
-  [ -f "$SECRETS" ] || return 0
-  exports="$(python3 - "$SECRETS" <<'PY'
+# Instance contract: /etc/lab-host/instance.env (root 0644, NO secrets - the
+# non-secret twin; STATION, STUDENT_ID, GATEWAY_URL, FGT/FMG/FAZ_URL,
+# HANDOUT_URL). Same loader; missing file just means "not provisioned" and
+# the tasks skip cleanly.
+load_env_file() {
+  [ -f "$1" ] || return 0
+  exports="$(python3 - "$1" <<'PY'
 import shlex, sys
 for line in open(sys.argv[1]):
     line = line.strip()
@@ -60,13 +66,18 @@ PY
 )"
   eval "$exports"
 }
-load_secrets
+load_env_file "$SECRETS"
+INSTANCE=/etc/lab-host/instance.env
+load_env_file "$INSTANCE"
 
 if command -v ansible-playbook >/dev/null 2>&1; then
+  # log failing is not a real branch here
+  # shellcheck disable=SC2015
   ansible-playbook -i "$REPO/ansible/inventory.ini" "$REPO/ansible/site.yml" >>"$LOG" 2>&1 \
     && log "applied via ansible ($rev)" \
     || { log "ansible apply FAILED at $rev"; exit 0; }
 else
+  # shellcheck disable=SC2015
   python3 "$REPO/python/apply.py" >>"$LOG" 2>&1 \
     && log "applied via python ($rev)" \
     || { log "python apply FAILED at $rev"; exit 0; }
