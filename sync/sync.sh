@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # lab-sync: clone-or-pull /opt/lab-host, then apply. Safe to run at every boot:
-# offline mirror or failed apply never blocks the boot (logs and exits 0).
+# offline remote or failed apply never blocks the boot (logs and exits 0).
 set -uo pipefail
 
 REPO=/opt/lab-host
 ENV_FILE=/etc/lab-sync.env
+SECRETS=/etc/lab-host/secrets.env
 LOG=/var/log/lab-sync.log
 BRANCH=main
 
@@ -23,7 +24,7 @@ if [ ! -d "$REPO/.git" ]; then
   log "cloned $MIRROR_URL"
 else
   git -C "$REPO" fetch origin "$BRANCH" >>"$LOG" 2>&1 \
-    || { log "fetch from mirror failed (offline?); keeping last-applied state"; exit 0; }
+    || { log "fetch failed (offline?); keeping last-applied state"; exit 0; }
   git -C "$REPO" reset --hard "origin/$BRANCH" >>"$LOG" 2>&1
 fi
 
@@ -40,6 +41,24 @@ if ! cmp -s "$REPO/sync/lab-sync.service" /etc/systemd/system/lab-sync.service 2
   systemctl daemon-reload
   log "refreshed lab-sync.service from repo"
 fi
+
+# Secrets contract: /etc/lab-host/secrets.env (root-only, KEY=VALUE lines,
+# parsed literally - values may contain any printable character). Exported to
+# the apply environment only; never logged.
+load_secrets() {
+  [ -f "$SECRETS" ] || return 0
+  python3 - "$SECRETS" <<'PY' | eval
+import shlex, sys
+for line in open(sys.argv[1]):
+    line = line.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    k, v = line.split("=", 1)
+    k = k.strip().removeprefix("export ").strip()
+    print("export %s=%s" % (k, shlex.quote(v.strip())))
+PY
+}
+load_secrets
 
 if command -v ansible-playbook >/dev/null 2>&1; then
   ansible-playbook -i "$REPO/ansible/inventory.ini" "$REPO/ansible/site.yml" >>"$LOG" 2>&1 \
