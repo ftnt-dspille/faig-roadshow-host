@@ -1,0 +1,18 @@
+[Unit]
+Description=Local plain-HTTP forwarder to the FortiAIGate gateway (FortiAgent engine CA workaround, F-C)
+Documentation=file:///opt/lab-host/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/lab-host/forwarder.env
+ExecStart=/usr/bin/python3 /usr/local/lib/lab-host/faig-forwarder.py
+Restart=on-failure
+User=nobody
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/tmp
+
+[Install]
+WantedBy=multi-user.target

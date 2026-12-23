@@ -1,6 +1,10 @@
 ---
 # Equivalent of python/tasks/, used when ansible-playbook exists on the guest.
-# All tasks idempotent, no network.
+# Policy: families with real logic (motd identity, xfconf XML edits, engine-API
+# injection, service wiring, story seeds) DELEGATE to the same idempotent
+# python tasks the no-ansible fallback runs, so behavior can never fork between
+# the two apply paths. Every task prints "CHANGED ..." or "OK ..." and the
+# delegates report change honestly from that. All tasks idempotent, no network.
 - name: lab-host config
   hosts: lab_hosts
   become: true
@@ -12,12 +16,6 @@
         chdir: /opt/lab-host
       register: repo_rev
       changed_when: false
-
-    - name: Managed motd
-      ansible.builtin.copy:
-        dest: /etc/motd
-        content: |
-          \n  This host is managed by the faig-roadshow-host repo (rev {{ repo_rev.stdout }}).\n  Config changes flow through the repo - reboot or run: systemctl start lab-sync\n\n
 
     # Secrets contract: env vars come from /etc/lab-host/secrets.env, loaded by
     # sync.sh into this process's environment. Names only below - never values.
@@ -43,3 +41,42 @@
         content: |
           secret keys present: FS_HOST={{ (lookup('ansible.builtin.env', 'FS_HOST') | default('', true) | length > 0) | ternary('yes','no') }}, FS_USER={{ (lookup('ansible.builtin.env', 'FS_USER') | default('', true) | length > 0) | ternary('yes','no') }}, FS_PASS={{ (lookup('ansible.builtin.env', 'FS_PASS') | default('', true) | length > 0) | ternary('yes','no') }}
           fabric studio: {{ 'HTTP ' ~ (fabric_probe.status | string) if fabric_probe.status is defined else 'skipped (no secrets on this machine)' }}
+
+    # Instance contract: /etc/lab-host/instance.env (root 0644, no secrets) is
+    # exported by sync.sh next to secrets.env; every delegate below skips
+    # cleanly when its fields are missing, and the motd says "not provisioned".
+
+    - name: Firefox policies (bookmarks bar, per-pod URLs)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/bookmarks.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Station wallpaper/badge (data, not a second image)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_look.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Terminal keybind, launcher, station identity shell
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_terminal.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Localhost forwarder service (FortiAgent CA workaround, F-C)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/faig_forwarder.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: FortiAgent provider + station key (engine API)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/fortiagent_station.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Motd (identity block; the grading artifact)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/motd.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Badguy story material (stubs and seeds, inert)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/story_badguy.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"

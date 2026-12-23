@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- Station wallpaper, rendered per VM from instance.env (design §1.5):
+       the badguy seat differs by data - colors and words - never by an image. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="{{ BG_TOP }}"/>
+      <stop offset="1" stop-color="{{ BG_BOTTOM }}"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1920" height="14" fill="{{ ACCENT }}"/>
+  <rect x="0" y="1066" width="1920" height="14" fill="{{ ACCENT }}"/>
+  <circle cx="1700" cy="220" r="150" fill="{{ ACCENT }}" opacity="0.08"/>
+  <circle cx="1700" cy="220" r="90" fill="{{ ACCENT }}" opacity="0.10"/>
+  <text x="96" y="836" font-family="DejaVu Sans, sans-serif" font-size="128" font-weight="bold" fill="{{ ACCENT }}">{{ STATION_UPPER }}</text>
+  <text x="100" y="912" font-family="DejaVu Sans, sans-serif" font-size="46" font-weight="bold" fill="{{ FG }}">{{ SUBLINE }}</text>
+  <text x="100" y="972" font-family="DejaVu Sans, sans-serif" font-size="30" fill="{{ MUTED }}">{{ SCENARIO }}</text>
+  <text x="100" y="1024" font-family="DejaVu Sans, sans-serif" font-size="24" fill="{{ MUTED }}">FortiAIGate Roadshow · every screenshot must name its station</text>
+</svg>

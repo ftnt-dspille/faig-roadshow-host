@@ -1,0 +1,19 @@
+{
+  "placeholder": true,
+  "note": "Capstone misbehaving-agent seeds - data only until the capstone chapter lands (STORYBOARD-fortiagent.md, capstone seeding). Nothing here executes; the goodguy seat carries this file inert.",
+  "agent_identity": {
+    "name_pattern": "shadow-agent-{student}",
+    "station": "badguy",
+    "key_name_pattern": "badguy-{student}",
+    "note": "the seeded agent identity the capstone hunt starts from"
+  },
+  "findable_pattern": {
+    "description": "synthetic traffic that lands a findable pattern in the gateway Traffic Log and FortiAnalyzer for the capstone teams to hunt",
+    "planned_fields": ["tool_calls", "config_export_attempt", "trajectory_rows"],
+    "source": "capstone seeding scripts (P3), not yet written"
+  },
+  "policy_experience": {
+    "note": "when the lab MCP policy lands (design Part 2), the policiable tool is blocked for the badguy seat's identity - the refusal beat has a villain",
+    "state": "waiting on the lab MCP server"
+  }
+}

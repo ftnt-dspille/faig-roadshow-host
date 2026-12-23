@@ -1,0 +1,24 @@
+[
+  {
+    "comment": "One bookmark per lab surface; entries whose field is missing on this VM are dropped at render time (design §1.3). Titles carry the station identity so a screenshot of the browser names its seat.",
+    "title": "FortiAIGate — {{ STATION }}",
+    "field": "GATEWAY_URL",
+    "suffix": "/ui"
+  },
+  {
+    "title": "FortiGate — {{ STATION }}",
+    "field": "FGT_URL"
+  },
+  {
+    "title": "FortiManager — {{ STATION }}",
+    "field": "FMG_URL"
+  },
+  {
+    "title": "FortiAnalyzer — {{ STATION }}",
+    "field": "FAZ_URL"
+  },
+  {
+    "title": "Class Handout",
+    "field": "HANDOUT_URL"
+  }
+]

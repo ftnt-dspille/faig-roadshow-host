@@ -1,0 +1,15 @@
+{
+  "policies": {
+    "Bookmarks": {
+      "ToolbarFolderTitle": "Lab",
+      "Toolbar": {{ BOOKMARKS }}
+    },
+    "DisplayBookmarksToolbar": "always",
+    "Homepage": "{{ HANDOUT_URL }}",
+    "StartPage": "homepage",
+    "OverrideFirstRunPage": "{{ HANDOUT_URL }}",
+    "DisableDefaultBrowserPrompt": true,
+    "DisableAppUpdate": true,
+    "DontCheckDefaultBrowser": true
+  }
+}

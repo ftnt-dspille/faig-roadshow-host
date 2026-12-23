@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Firefox policies.json: bookmarks bar + first-run kill, rendered at every
+boot from the repo template plus this VM's instance.env (design §1.3).
+
+The mechanism is the point: repo template + per-VM instance data -> rendered
+policy, so a pod URL fix is a lab-sync run, not a rebuild. Bookmarks whose
+instance field is missing are dropped; with no instance data at all the task
+skips and leaves any existing policy alone.
+
+Firefox reads /etc/firefox/policies/policies.json. The image runs the snap
+build, which honors this path; verified on first rollout (ROLLOUT.md).
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _labhost as lab
+
+DEST = Path("/etc/firefox/policies/policies.json")
+TEMPLATE = lab.repo_root() / "templates" / "firefox-policies.json"
+BOOKMARKS = lab.repo_root() / "templates" / "firefox-bookmarks.json"
+URL_FIELDS = ("GATEWAY_URL", "FGT_URL", "FMG_URL", "FAZ_URL", "HANDOUT_URL")
+
+
+def build_bookmarks(specs: list, station: str) -> list:
+    out = []
+    for spec in specs:
+        field = spec.get("field")
+        if not field:
+            continue
+        url = (spec.get("instance") or {}).get(field, "")
+        if not url:
+            continue
+        title = spec["title"].replace("{{ STATION }}", station)
+        out.append({"title": title, "url": url + spec.get("suffix", "")})
+    return out
+
+
+def render(inst: dict) -> str:
+    station = inst.get("STATION", "")
+    specs = json.loads(BOOKMARKS.read_text())
+    for spec in specs:
+        spec["instance"] = inst
+    subs = {
+        "BOOKMARKS": json.dumps(build_bookmarks(specs, station),
+                                ensure_ascii=False, indent=8),
+        "HANDOUT_URL": inst.get("HANDOUT_URL", ""),
+    }
+    rendered = lab.render_template(TEMPLATE, subs)
+    json.loads(rendered)  # sanity: never clobber the policy with invalid JSON
+    return rendered
+
+
+def main() -> int:
+    inst = lab.instance()
+    if not any(inst.get(f) for f in URL_FIELDS):
+        print("bookmarks: OK no instance URLs on this VM; policy left alone")
+        return 0
+    try:
+        rendered = render(inst)
+    except Exception as exc:  # a bad render must not break the sync
+        print(f"bookmarks: OK render failed ({exc}); existing policy kept")
+        return 0
+    changed = lab.write_if_different(DEST, rendered)
+    count = len(json.loads(rendered)["policies"]["Bookmarks"]["Toolbar"])
+    state = "CHANGED" if changed else "OK"
+    print(f"bookmarks: {state} {count} bookmark(s) rendered from rev "
+          f"{lab.rev()} -> {DEST}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
