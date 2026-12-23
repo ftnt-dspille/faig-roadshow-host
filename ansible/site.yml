@@ -1,0 +1,20 @@
+---
+# Equivalent of python/tasks/, used when ansible-playbook exists on the guest.
+# All tasks idempotent, no network.
+- name: lab-host config
+  hosts: lab_hosts
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Repo revision
+      ansible.builtin.command: git rev-parse --short HEAD
+      args:
+        chdir: /opt/lab-host
+      register: repo_rev
+      changed_when: false
+
+    - name: Managed motd
+      ansible.builtin.copy:
+        dest: /etc/motd
+        content: |
+          \n  This host is managed by the faig-roadshow-host repo (rev {{ repo_rev.stdout }}).\n  Config changes flow through the repo - reboot or run: systemctl start lab-sync\n\n

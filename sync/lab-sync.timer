@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-apply lab-host config periodically (optional; disabled by default)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

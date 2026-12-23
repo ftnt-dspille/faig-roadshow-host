@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# lab-sync: clone-or-pull /opt/lab-host, then apply. Safe to run at every boot:
+# offline mirror or failed apply never blocks the boot (logs and exits 0).
+set -uo pipefail
+
+REPO=/opt/lab-host
+ENV_FILE=/etc/lab-sync.env
+LOG=/var/log/lab-sync.log
+BRANCH=main
+
+log() { echo "$(date -Is) lab-sync: $*" | tee -a "$LOG"; }
+
+[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+MIRROR_URL="${MIRROR_URL:-}"
+
+if [ ! -d "$REPO/.git" ]; then
+  if [ -z "$MIRROR_URL" ]; then
+    log "no $ENV_FILE and no clone; set MIRROR_URL and rerun"
+    exit 0
+  fi
+  git clone --depth 1 -b "$BRANCH" "$MIRROR_URL" "$REPO" >>"$LOG" 2>&1 \
+    || { log "clone from $MIRROR_URL failed (offline?)"; exit 0; }
+  log "cloned $MIRROR_URL"
+else
+  git -C "$REPO" fetch origin "$BRANCH" >>"$LOG" 2>&1 \
+    || { log "fetch from mirror failed (offline?); keeping last-applied state"; exit 0; }
+  git -C "$REPO" reset --hard "origin/$BRANCH" >>"$LOG" 2>&1
+fi
+
+rev="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '?')"
+log "at rev $rev; applying"
+
+# keep the running sync script in step with the repo
+if ! cmp -s "$REPO/sync/sync.sh" /usr/local/sbin/lab-sync 2>/dev/null; then
+  install -m 0755 "$REPO/sync/sync.sh" /usr/local/sbin/lab-sync
+  log "refreshed /usr/local/sbin/lab-sync from repo"
+fi
+if ! cmp -s "$REPO/sync/lab-sync.service" /etc/systemd/system/lab-sync.service 2>/dev/null; then
+  install -m 0644 "$REPO/sync/lab-sync.service" /etc/systemd/system/lab-sync.service
+  systemctl daemon-reload
+  log "refreshed lab-sync.service from repo"
+fi
+
+if command -v ansible-playbook >/dev/null 2>&1; then
+  ansible-playbook -i "$REPO/ansible/inventory.ini" "$REPO/ansible/site.yml" >>"$LOG" 2>&1 \
+    && log "applied via ansible ($rev)" \
+    || { log "ansible apply FAILED at $rev"; exit 0; }
+else
+  python3 "$REPO/python/apply.py" >>"$LOG" 2>&1 \
+    && log "applied via python ($rev)" \
+    || { log "python apply FAILED at $rev"; exit 0; }
+fi

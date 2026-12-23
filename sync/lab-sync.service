@@ -1,0 +1,13 @@
+[Unit]
+Description=Pull the lab-host config repo and apply it (ansible or python)
+Documentation=file:///opt/lab-host/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-sync
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
