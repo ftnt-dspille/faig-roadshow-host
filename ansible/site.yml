@@ -18,3 +18,28 @@
         dest: /etc/motd
         content: |
           \n  This host is managed by the faig-roadshow-host repo (rev {{ repo_rev.stdout }}).\n  Config changes flow through the repo - reboot or run: systemctl start lab-sync\n\n
+
+    # Secrets contract: env vars come from /etc/lab-host/secrets.env, loaded by
+    # sync.sh into this process's environment. Names only below - never values.
+    - name: Secrets status directory
+      ansible.builtin.file:
+        path: /var/lib/lab-host
+        state: directory
+        mode: "0755"
+
+    - name: Fabric Studio reachability (secrets stay out of logs)
+      ansible.builtin.uri:
+        url: "https://{{ lookup('ansible.builtin.env', 'FS_HOST') }}/"
+        status_code: [200, 401, 403]
+        validate_certs: false
+        timeout: 8
+      register: fabric_probe
+      when: lookup('ansible.builtin.env', 'FS_HOST') | default('', true) | length > 0
+      ignore_errors: true
+
+    - name: Secrets status file (names only)
+      ansible.builtin.copy:
+        dest: /var/lib/lab-host/secrets-status.txt
+        content: |
+          secret keys present: FS_HOST={{ (lookup('ansible.builtin.env', 'FS_HOST') | default('', true) | length > 0) | ternary('yes','no') }}, FS_USER={{ (lookup('ansible.builtin.env', 'FS_USER') | default('', true) | length > 0) | ternary('yes','no') }}, FS_PASS={{ (lookup('ansible.builtin.env', 'FS_PASS') | default('', true) | length > 0) | ternary('yes','no') }}
+          fabric studio: {{ 'HTTP ' ~ (fabric_probe.status | string) if fabric_probe.status is defined else 'skipped (no secrets on this machine)' }}
