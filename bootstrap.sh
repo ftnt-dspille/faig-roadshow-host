@@ -5,7 +5,8 @@
 # The repo is public and carries no secrets. Anything a playbook/task needs to
 # authenticate with (Fabric Studio pod, FortiGate/FortiManager/FortiAnalyzer,
 # gateways) lives in /etc/lab-host/secrets.env on THIS machine, created by the
-# operator once. See README "Secrets contract".
+# operator once, next to its non-secret twin instance.env. See README
+# "Per-VM data: the two env files".
 set -euo pipefail
 
 REPO=/opt/lab-host

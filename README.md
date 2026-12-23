@@ -49,6 +49,55 @@ all later changes ride the repo.
 mirror current. If the mirror is unreachable at boot, sync logs it and exits 0
 — the guest boots on the last-applied state.
 
+## Per-VM data: the two env files
+
+The repo is public and pod-agnostic; everything per-VM lives in two files on
+the guest, both written once by pod provisioning (see `ROLLOUT.md` for the
+exact steps):
+
+**`/etc/lab-host/instance.env`** — root 0644, **no secrets**, the non-secret
+twin of secrets.env:
+
+```sh
+STATION=goodguy            # goodguy | badguy
+STUDENT_ID=student03
+GATEWAY_URL=https://<gateway-host>       # FortiAIGate console + data plane
+FGT_URL=https://<pod-host>:13002         # the pod's device UIs
+FMG_URL=https://<pod-host>:13044
+FAZ_URL=https://<pod-host>:13048
+HANDOUT_URL=https://<guide-host>/...     # the class handout page
+# optional:
+FAIG_CLASS_MODEL=<model-id>              # pin the class model (else first discovered)
+```
+
+**`/etc/lab-host/secrets.env`** — root 0600, secrets only, unchanged contract:
+`STATION_KEY_SECRET` (this station's virtual key, matching `STATION`),
+`GATEWAY_KEY_ID` (the key's display name, e.g. `goodguy-student03` —
+convenient, not secret). The BYOD key is deliberately **not** here: it never
+exists on the pod — students create it themselves in ch0/ch1 and the handout
+owns that flow.
+
+Both files are loaded by `sync.sh` into the apply environment. Missing fields
+make a task skip **cleanly** — never crash the sync — and the motd says
+"station not provisioned" loudly: a visibly broken desktop beats a silently
+wrong one. When fortidemo gives pods stable DNS names, only the values change;
+nothing in the repo does — that is the point of the indirection.
+
+## The desktop experience (what the tasks build)
+
+Baked once in the snapshot: Debian + XFCE + KasmVNC, Firefox, the FortiAgent
+app binaries, lab-sync itself. Everything behavioral rides this repo:
+
+| Task family (`python/tasks/`) | What it does |
+|---|---|
+| `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-policies.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
+| `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
+| `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it — the badguy seat is data, never a second image |
+| `faig_forwarder.py` | installs + enables `faig-forwarder.service`: `127.0.0.1:19090` → `GATEWAY_URL` (plain HTTP on loopback; the engine's TLS quirks, constraint F-C) |
+| `fortiagent_station.py` | injects the provider `faig-roadshow-station` + the station key through the FortiAgent engine API (consent version read live, never hardcoded); skips cleanly until the engine exists on the image |
+| `motd.py` | identity motd: station · student, scenario line, gateway, key name + presence, bookmarks/forwarder status, sync rev — the grading artifact |
+| `story_badguy.py` | badguy story material as inert data: `shadow-ai-traffic.py` stub + `badguy-story.json` capstone seeds; activation rides the capstone chapter |
+
 ## Platform lesson (why the snapshot dance)
 
 `snapshot_vm ... link=true` leaves the VM in "Require 'Install'" state: later
