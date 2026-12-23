@@ -47,7 +47,7 @@ fi
 # the apply environment only; never logged.
 load_secrets() {
   [ -f "$SECRETS" ] || return 0
-  python3 - "$SECRETS" <<'PY' | eval
+  exports="$(python3 - "$SECRETS" <<'PY'
 import shlex, sys
 for line in open(sys.argv[1]):
     line = line.strip()
@@ -57,6 +57,8 @@ for line in open(sys.argv[1]):
     k = k.strip().removeprefix("export ").strip()
     print("export %s=%s" % (k, shlex.quote(v.strip())))
 PY
+)"
+  eval "$exports"
 }
 load_secrets
 
