@@ -85,6 +85,6 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
   reboot re-applies.
 - **Whisker favorites deliberately skipped** (design §1.2: don't fight the
   panel); keybind + desktop icon carry the UX.
-- **Forwarder runs as a system service (`User=nobody`), not the design doc's
+- **Forwarder runs as a system service (`DynamicUser`), not the design doc's
   "systemd user service"**: lab-sync applies at boot without a user session
   and a user unit would need lingering; same behavior, one less dependency.

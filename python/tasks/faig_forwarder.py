@@ -12,7 +12,7 @@ http://127.0.0.1:19090/ai/openai/v1; the motd and bookmarks keep pointing the
 student at the gateway's real URL for everything else.
 
 Design-doc note: §1.4 says "systemd user service"; this ships as a system
-service (User=nobody) because
+service (DynamicUser) because
 lab-sync applies at boot without a user session and a user unit would need
 lingering. Same behavior, no linger dependency - flagged in ROLLOUT.md.
 """

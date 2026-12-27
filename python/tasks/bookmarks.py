@@ -46,6 +46,8 @@ def render(inst: dict) -> str:
     # silently drops a policy whose shape is wrong.
     policies = {
         "Bookmarks": build_bookmarks(specs, station),
+        # On a new profile Firefox's own defaults overwrite the first of ours.
+        "NoDefaultBookmarks": True,
         "DisplayBookmarksToolbar": "always",
         "OverrideFirstRunPage": "",
         "OverridePostUpdatePage": "",
