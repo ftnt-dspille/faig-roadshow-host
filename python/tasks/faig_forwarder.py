@@ -5,14 +5,14 @@ Installs and wires the localhost plain-HTTP forwarder that lets the FortiAgent
 engine talk to the gateway despite the engine's TLS quirks, configured from
 instance.env's GATEWAY_URL:
 
-  127.0.0.1:19090  ->  $GATEWAY_URL   (loopback only, TLS verify off upstream)
+  127.0.0.1:19090  ->  $GATEWAY_URL   (loopback only, certificate checked)
 
 The provider URL the engine gets (fortiagent_station task) is then
 http://127.0.0.1:19090/ai/openai/v1; the motd and bookmarks keep pointing the
 student at the gateway's real URL for everything else.
 
 Design-doc note: §1.4 says "systemd user service"; this ships as a system
-service (User=nobody, the proven svc-01 faig-forwarder pattern) because
+service (User=nobody) because
 lab-sync applies at boot without a user session and a user unit would need
 lingering. Same behavior, no linger dependency - flagged in ROLLOUT.md.
 """
@@ -47,7 +47,8 @@ def main() -> int:
     if lab.write_if_different(DEST_UNIT, UNIT.read_text()):
         changed.append("unit")
     env = (f"# generated from instance.env by the faig-roadshow-host repo\n"
-           f"UPSTREAM_URL={gateway}\nLISTEN_PORT={lab.FORWARDER_PORT}\n")
+           f"UPSTREAM_URL={gateway}\nLISTEN_PORT={lab.FORWARDER_PORT}\n"
+           f"TLS_VERIFY={lab.instance_field('GATEWAY_TLS_VERIFY') or 'yes'}\n")
     if lab.write_if_different(ENV_FILE, env):
         changed.append("config")
     if changed:

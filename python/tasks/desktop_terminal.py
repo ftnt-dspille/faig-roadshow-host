@@ -106,10 +106,14 @@ def ensure_bashrc(home: str) -> bool:
 def main() -> int:
     changed = []
     user = lab.desktop_user()
+    if not user:
+        print("desktop_terminal: OK no desktop user on this VM; skipped")
+        return 0
+    name, home = user
     env_changed = lab.write_if_different(
         "/etc/lab-host/station-env.sh",
         station_env_text(lab.instance()),
-        owner=user[0] if user else "",
+        owner=name,
     )
     if env_changed:
         changed.append("station-env.sh")
@@ -117,26 +121,19 @@ def main() -> int:
         changed.append("lab-terminal")
     if lab.write_if_different(APPLICATIONS, DESKTOP_ENTRY):
         changed.append("launcher(applications)")
-    if user:
-        name, home = user
-        desktop = Path(home) / "Desktop"
-        if desktop.is_dir() and lab.write_if_different(
-                desktop / "lab-terminal.desktop", DESKTOP_ENTRY, owner=name):
-            changed.append("launcher(.Desktop)")
-            os.chmod(desktop / "lab-terminal.desktop", 0o755)
-        channel = lab.xfconf_dir(home) / "xfce4-keyboard-shortcuts.xml"
-        if channel.is_file():
-            if set_keybind(channel):
-                changed.append(f"keybind({KEYBIND})")
-            lab.chown(channel, name)
-        else:
-            print(f"desktop_terminal: OK no xfconf channel at {channel}; "
-                  "keybind skipped")
-        if ensure_bashrc(home):
-            changed.append(".bashrc")
+    desktop = Path(home) / "Desktop"
+    if desktop.is_dir() and lab.write_if_different(
+            desktop / "lab-terminal.desktop", DESKTOP_ENTRY, mode=0o755, owner=name):
+        changed.append("launcher(Desktop)")
+    channel = lab.xfconf_dir(home) / "xfce4-keyboard-shortcuts.xml"
+    if channel.is_file():
+        if set_keybind(channel):
+            changed.append(f"keybind({KEYBIND})")
+        lab.chown(channel, name)
     else:
-        print("desktop_terminal: OK no desktop user on this VM; "
-              "keybind/launcher skipped")
+        print(f"desktop_terminal: OK no xfconf channel at {channel}; keybind skipped")
+    if ensure_bashrc(home):
+        changed.append(".bashrc")
     state = "CHANGED " + ", ".join(changed) if changed else "OK unchanged"
     print(f"desktop_terminal: {state}")
     return 0

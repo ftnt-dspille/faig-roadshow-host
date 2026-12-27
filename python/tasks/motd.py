@@ -29,9 +29,9 @@ def managed_lines() -> list[str]:
 def bookmarks_note() -> str:
     try:
         bookmarks = len(json.loads(POLICIES.read_text())
-                        ["policies"]["Bookmarks"]["Toolbar"])
+                        ["policies"]["Bookmarks"])
         return f"bookmarks : {bookmarks} rendered from rev {REV} (Firefox policies)"
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         return "bookmarks : not rendered (instance data missing?)"
 
 
@@ -48,7 +48,17 @@ def forwarder_note() -> str:
             f"{upstream} ({probe or 'unknown'})")
 
 
+def agent_note() -> str:
+    """Only claim the agent is set up when the station task recorded it."""
+    if (lab.STATUS_DIR / "fortiagent-status.txt").is_file():
+        return (f"agent     : FortiAgent provider '{lab.PROVIDER_ID}' set up "
+                "via the localhost forwarder")
+    return "agent     : FortiAgent not set up on this VM"
+
+
 def identity_lines(inst: dict) -> list[str]:
+    if not lab.desktop_user() and not inst.get("STATION"):
+        return []  # a service VM, not a student seat
     if not (inst.get("STATION") or inst.get("GATEWAY_URL")):
         return [
             "  station   : NOT PROVISIONED",
@@ -68,8 +78,7 @@ def identity_lines(inst: dict) -> list[str]:
     lines += [
         f"  gateway   : {gateway}",
         f"  key       : {key or '(unnamed)'} ({secret_state} on this VM)",
-        f"  agent     : FortiAgent provider '{lab.PROVIDER_ID}' pre-injected "
-        "via the localhost forwarder",
+        f"  {agent_note()}",
         f"  terminal  : lab-terminal launcher + Ctrl+Alt+T (window title names "
         "this seat)",
         f"  {bookmarks_note()}",

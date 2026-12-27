@@ -13,6 +13,8 @@ Skips cleanly when there is no desktop user / xfconf state. Note: the edit is
 a file edit, so it lands on the next session start; lab-sync applies at boot,
 before login, which is the normal path.
 """
+import os
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -66,23 +68,40 @@ def set_backdrops(channel_file: Path, wallpaper: str) -> bool:
     return True
 
 
+def ensure_svg_support() -> str:
+    """XFCE draws an SVG backdrop only with the librsvg image loader."""
+    if any(Path("/usr/lib").glob("*/gdk-pixbuf-2.0/*/loaders/*svg*")):
+        return ""
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    try:
+        for cmd in (["apt-get", "update", "-qq"],
+                    ["apt-get", "install", "-y", "-qq", "librsvg2-common"]):
+            subprocess.run(cmd, env=env, check=True, capture_output=True, timeout=180)
+        return "svg support"
+    except (OSError, subprocess.SubprocessError) as exc:  # offline: next sync retries
+        print(f"desktop_look: OK SVG support not installed ({type(exc).__name__}); "
+              "the wallpaper stays blank until a later sync installs it")
+        return ""
+
+
 def main() -> int:
+    user = lab.desktop_user()
+    if not user:
+        print("desktop_look: OK no desktop user on this VM; skipped")
+        return 0
+    name, home = user
     changed = []
+    if ensure_svg_support():
+        changed.append("svg support")
     if lab.write_if_different(WALLPAPER, wallpaper_text(lab.instance())):
         changed.append("wallpaper.svg")
-    user = lab.desktop_user()
-    if user:
-        name, home = user
-        channel = lab.xfconf_dir(home) / "xfce4-desktop.xml"
-        if channel.is_file():
-            if set_backdrops(channel, str(WALLPAPER)):
-                changed.append("backdrop")
-            lab.chown(channel, name)
-        else:
-            print(f"desktop_look: OK no xfconf channel at {channel}; "
-                  "backdrop skipped")
+    channel = lab.xfconf_dir(home) / "xfce4-desktop.xml"
+    if channel.is_file():
+        if set_backdrops(channel, str(WALLPAPER)):
+            changed.append("backdrop")
+        lab.chown(channel, name)
     else:
-        print("desktop_look: OK no desktop user on this VM; backdrop skipped")
+        print(f"desktop_look: OK no xfconf channel at {channel}; backdrop skipped")
     state = "CHANGED " + ", ".join(changed) if changed else "OK unchanged"
     print(f"desktop_look: {state}")
     return 0

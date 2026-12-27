@@ -12,7 +12,7 @@ User=nobody
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/tmp
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

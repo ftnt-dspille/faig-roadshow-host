@@ -6,15 +6,9 @@ gateway or needs a pod login beyond the listed steps.
 
 ## The merge + sync order (same as every repo change)
 
-1. Review this branch; merge to `main`.
-2. `make push` (canonical git.lab), then `make push-mirror MIRROR=...` for each
-   pod that should pick it up.
-3. On each guest: `systemctl restart lab-sync` (or reboot).
-
-**Status of this writing-up: the goodguy workstation rollout has NOT been
-run.** The workshop pod is shared; rollout gets its own explicit step after
-review. When it runs, do step 3 on the goodguy workstation and verify with
-the checklist below.
+1. Review the branch; run `make check`; merge to `main`.
+2. `make push` (GitHub, which every machine pulls from).
+3. On each machine: `systemctl restart lab-sync` (or reboot).
 
 ## What happens on next sync, per VM family
 
@@ -28,7 +22,7 @@ the checklist below.
 - `Ctrl+Alt+T` opens a terminal whose window title is `goodguy · <student>`;
   a `lab-terminal` launcher lands on the Desktop and in the applications menu.
 - `faig-forwarder.service` runs `127.0.0.1:19090 → GATEWAY_URL` (loopback).
-- FortiAgent gets provider `faig-roadshow-station` pointing at the forwarder
+- Where FortiAgent is installed on the desktop, it gets provider `faig-roadshow-station` pointing at the forwarder
   with the station key injected via the engine API — the seat starts governed.
 - Story material present but inert.
 
@@ -56,7 +50,6 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
    STUDENT_ID=student03
    GATEWAY_URL=https://<gateway-host>
    FGT_URL=https://<pod-host>:13002
-   FMG_URL=https://<pod-host>:13044
    FAZ_URL=https://<pod-host>:13048
    HANDOUT_URL=https://<guide-host>/<handout-page>
    EOF
@@ -65,12 +58,13 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
 
 3. Write `/etc/lab-host/secrets.env` on each (`STATION_KEY_SECRET` for that
    station's pre-created key; `GATEWAY_KEY_ID=<station>-<student>`), root 600.
+   (`make class-clones` in the pod-provisioning repo writes both files for a class.)
 4. Bootstrap if the guest is not lab-synced yet (the README one-liner), then
    `systemctl restart lab-sync`.
-5. Verify (~5 min): motd identity block; bookmarks bar loads all five surfaces;
+5. Verify (~5 min): motd identity block; bookmarks bar loads every listed device;
    wallpaper matches the station; Ctrl+Alt+T opens a titled terminal;
-   `systemctl status faig-forwarder` active; one benign FortiAgent turn lands
-   in the gateway's Traffic Log under the station key.
+   `systemctl status faig-forwarder` active; and, where FortiAgent is installed,
+   one benign turn lands in the gateway's Traffic Log under the station key.
 
 ## Known gaps / NEEDS-EXPLORE (tracked here, not hidden)
 
@@ -81,7 +75,7 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
   skips cleanly until `~<user>/.config/ftnt-ai-agent-harness/engine/runtime.json`
   exists; the app's first-run state on the image needs one explore pass. Also
   confirm the exact runtime.json field names (`host`/`port`/`token` proven on
-  the svc-01 engine, v1.0.7) match the image's build.
+  a server engine, v1.0.7) match the image's build.
 - **Class model selection**: defaults to the first discovered model the
   station key may call; pin with `FAIG_CLASS_MODEL` in `instance.env` once the
   class model is chosen.
@@ -93,6 +87,4 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
   panel); keybind + desktop icon carry the UX.
 - **Forwarder runs as a system service (`User=nobody`), not the design doc's
   "systemd user service"**: lab-sync applies at boot without a user session
-  and a user unit would need lingering; this matches the proven svc-01
-  `faig-forwarder` pattern. Same behavior, one less dependency — to be
-  blessed at review.
+  and a user unit would need lingering; same behavior, one less dependency.

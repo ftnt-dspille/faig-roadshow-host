@@ -26,14 +26,16 @@ SEEDS_DEST = lab.SHARE_DIR / "badguy-story.json"
 
 
 def main() -> int:
+    if not lab.desktop_user():
+        print("story_badguy: OK no desktop user on this VM; skipped")
+        return 0
     changed = []
     if lab.write_if_different(STUB_DEST, STUB.read_text(), mode=0o755):
         changed.append("shadow-ai-traffic.py (stub)")
     if lab.write_if_different(SEEDS_DEST, SEEDS.read_text()):
         changed.append("badguy-story.json (seeds)")
     station = lab.instance().get("STATION", "")
-    armed = "armed (badguy seat)" if station == "badguy" \
-        else f"present but inert ({station or 'unprovisioned'} seat)"
+    armed = f"present but inert ({station or 'unprovisioned'} seat)"
     lab.status_file(
         "story-status.txt",
         f"story: {armed}; activation rides the capstone chapter (not written); "

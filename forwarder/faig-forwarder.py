@@ -6,12 +6,14 @@ The Linux FortiAgent engine ignores every CA mechanism for model calls
 provider CA is set (constraint F-C, PLAN-fortiagent-pivot.md). The proven
 pattern: the engine points its provider at
 http://127.0.0.1:<LISTEN_PORT>/ai/openai/v1 and this forwarder relays to the
-real gateway over HTTPS with certificate verification disabled - loopback
-only, so nothing else can use the bypass.
+real gateway over HTTPS. It checks the gateway's certificate, because the
+station key travels on that connection. GATEWAY_TLS_VERIFY=no in instance.env
+turns the check off for a gateway that has no trusted certificate.
 
 Configured from /etc/lab-host/forwarder.env (written by the forwarder task
 from instance.env's GATEWAY_URL):
   UPSTREAM_URL=https://<gateway-host>   LISTEN_PORT=19090
+  TLS_VERIFY=yes
 Standard library only.
 """
 import http.client
@@ -26,8 +28,9 @@ LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "19090"))
 UPSTREAM = urllib.parse.urlparse(UPSTREAM_URL)
 
 CTX = ssl.create_default_context()
-CTX.check_hostname = False
-CTX.verify_mode = ssl.CERT_NONE
+if os.environ.get("TLS_VERIFY", "yes").strip().lower() in ("no", "false", "0"):
+    CTX.check_hostname = False
+    CTX.verify_mode = ssl.CERT_NONE
 
 HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate",
                "proxy-authorization", "te", "trailers",
@@ -63,12 +66,6 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             self._fail(500, "forwarder: UPSTREAM_URL not configured")
             return
         body = read_body(self.rfile, self.headers)
-        if self.command == "POST" and "chat/completions" in self.path:
-            try:  # last governed turn on disk - handy for class debugging
-                with open("/tmp/faig-req-last.json", "wb") as handle:
-                    handle.write(body or b"")
-            except OSError:
-                pass
         headers = {k: v for k, v in self.headers.items()
                    if k.lower() not in HOP_HEADERS}
         headers["Host"] = UPSTREAM.netloc

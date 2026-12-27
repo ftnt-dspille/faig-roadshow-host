@@ -13,6 +13,7 @@ idempotent and tolerant of missing data (skip, don't crash).
 import os
 import runpy
 import sys
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,11 +54,22 @@ def main() -> int:
         f for f in os.listdir(TASKS)
         if f.endswith(".py") and not f.startswith("_")
     ) if TASKS.is_dir() else []
+    failed = []
     for script in scripts:
-        print(f"apply.py: running {script}")
-        runpy.run_path(str(TASKS / script), run_name="__main__")
-    print(f"apply.py: {len(scripts)} task(s) applied")
-    return 0
+        print(f"apply.py: running {script}", flush=True)
+        # Tasks end with "raise SystemExit(main())". Catch it, or the first
+        # task ends the whole run and the rest never apply.
+        try:
+            runpy.run_path(str(TASKS / script), run_name="__main__")
+        except SystemExit as exc:
+            if exc.code not in (None, 0):
+                failed.append(script)
+        except Exception:  # one broken task must not stop the others
+            traceback.print_exc()
+            failed.append(script)
+    print(f"apply.py: {len(scripts) - len(failed)} of {len(scripts)} task(s) applied"
+          + (f"; FAILED: {', '.join(failed)}" if failed else ""))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

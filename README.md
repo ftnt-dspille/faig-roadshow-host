@@ -7,47 +7,43 @@ so a configuration change is a git commit, never a snapshot rebuild.
 ## How the pieces fit
 
 ```
-Mac / any dev box                svc-onboard (pod LXC)          class guests (ws-*)
-------------------               ----------------------         ---------------------
-git push  ---->  git.lab         bare mirror of this repo       git pull (boot or
-(git.lab =       (canonical)     git daemon :9418 (read for     systemctl start
-source of truth)                 guests, write via the          lab-sync) -> apply
-                 git push ---->  exposed pod port)              (ansible if
-                 (mirror)                                       installed, else
-                                                                python3 apply.py)
+Any dev box                  GitHub (this repo, main)        Pod machines (svc-onboard, ws-*)
+-----------                  ------------------------        --------------------------------
+git push  ---------------->  source of truth  <------------  git pull at every boot
+                                                             (lab-sync), then apply
 ```
 
-- **git.lab** (`dspille/faig-roadshow-host`) is the canonical repo.
-- **svc-onboard** runs a read-mostly git mirror; pod guests have no route to
-  git.lab or svc-01, but guest-to-guest works on the OOB net, so the guests
-  pull from the mirror.
-- **`lab-sync.service`** on each guest: clone-or-pull `/opt/lab-host`, then
-  apply. Enabled at boot; `systemctl start lab-sync` applies without reboot.
-- `apply` prefers `ansible-playbook` (if installed) and falls back to
-  `python3 python/apply.py`, which runs every script in `python/tasks/` in
-  name order. All tasks must be idempotent and offline-safe.
+- **GitHub** (`ftnt-dspille/faig-roadshow-host`, public) is the only source.
+  Every machine pulls `main` from it over HTTPS. There is no mirror on the pod.
+- The student desktops reach GitHub through the pod's FortiGate, so its policy
+  must allow HTTPS to github.com.
+- **`lab-sync.service`** on each machine: clone or pull `/opt/lab-host`, then
+  apply. Enabled at boot; `systemctl restart lab-sync` applies without a reboot.
+- `apply` prefers `ansible-playbook` (svc-onboard has it) and falls back to
+  `python3 python/apply.py` (the desktops), which runs every script in
+  `python/tasks/` in name order. All tasks must be idempotent and offline-safe.
 
-## First install on a fresh guest (one short command, run as root)
+## First install on a fresh machine (run as root)
 
 ```sh
-git clone git://<svc-onboard-ip>/faig-roadshow-host /opt/lab-host \
+git clone https://github.com/ftnt-dspille/faig-roadshow-host.git /opt/lab-host \
   && bash /opt/lab-host/bootstrap.sh
 ```
 
-`bootstrap.sh` installs the systemd unit (and optionally ansible), syncs
-`MIRROR_URL` into `/etc/lab-sync.env`, and runs the first apply. After that
-the unit survives reboots; bake the installed state into a snapshot once and
-all later changes ride the repo.
+`bootstrap.sh` installs the systemd unit (and ansible if it can), writes the
+clone's address to `MIRROR_URL` in `/etc/lab-sync.env`, and runs the first
+apply. After that the unit survives reboots; bake the installed state into a
+snapshot once and all later changes ride the repo.
 
 ## Making a change
 
-1. Commit and push to git.lab (`make push`).
-2. Push the mirror (`make push-mirror MIRROR=git://<pod-ip>:<port>/faig-roadshow-host`).
-3. On the guest: `systemctl restart lab-sync` (or just reboot).
+1. `make check`, commit, and push `main` to GitHub (`make push`).
+2. On each machine: `systemctl restart lab-sync` (or reboot).
+3. Read the result in `/var/log/lab-sync.log`. On a desktop the apply ends with
+   `N of N task(s) applied`; a failed task is named there.
 
-`MIRROR_URL` on the guest points at the mirror; `make push-mirror` keeps the
-mirror current. If the mirror is unreachable at boot, sync logs it and exits 0
-— the guest boots on the last-applied state.
+If GitHub is unreachable at boot, sync logs it and exits 0: the machine starts
+on the last-applied state.
 
 ## Per-VM data: the two env files
 
@@ -68,6 +64,7 @@ FAZ_URL=https://<pod-host>:13048
 HANDOUT_URL=https://<guide-host>/...     # the class handout page
 # optional:
 FAIG_CLASS_MODEL=<model-id>              # pin the class model (else first discovered)
+GATEWAY_TLS_VERIFY=no                    # only for a gateway without a trusted certificate
 ```
 
 **`/etc/lab-host/secrets.env`** — root 0600, secrets only, unchanged contract:
@@ -76,6 +73,8 @@ FAIG_CLASS_MODEL=<model-id>              # pin the class model (else first disco
 convenient, not secret). The BYOD key is deliberately **not** here: it never
 exists on the pod — students create it themselves in ch0/ch1 and the handout
 owns that flow.
+
+Leave out the line of any device a pod doesn't have; its bookmark is dropped.
 
 Both files are loaded by `sync.sh` into the apply environment. Missing fields
 make a task skip **cleanly** — never crash the sync — and the motd says
@@ -90,10 +89,10 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 
 | Task family (`python/tasks/`) | What it does |
 |---|---|
-| `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-policies.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
+| `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-bookmarks.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
 | `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
-| `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it — the badguy seat is data, never a second image |
-| `faig_forwarder.py` | installs + enables `faig-forwarder.service`: `127.0.0.1:19090` → `GATEWAY_URL` (plain HTTP on loopback; the engine's TLS quirks, constraint F-C) |
+| `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it (installs `librsvg2-common` once, or XFCE can't draw it) — the badguy seat is data, never a second image |
+| `faig_forwarder.py` | installs + enables `faig-forwarder.service`: `127.0.0.1:19090` → `GATEWAY_URL` (plain HTTP on loopback, certificate checked on the way out; the engine's TLS quirks, constraint F-C) |
 | `fortiagent_station.py` | injects the provider `faig-roadshow-station` + the station key through the FortiAgent engine API (consent version read live, never hardcoded); skips cleanly until the engine exists on the image |
 | `motd.py` | identity motd: station · student, scenario line, gateway, key name + presence, bookmarks/forwarder status, sync rev — the grading artifact |
 | `story_badguy.py` | badguy story material as inert data: `shadow-ai-traffic.py` stub + `badguy-story.json` capstone seeds; activation rides the capstone chapter |

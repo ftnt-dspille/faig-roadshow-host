@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Firefox policies.json: bookmarks bar + first-run kill, rendered at every
-boot from the repo template plus this VM's instance.env (design §1.3).
+boot from the repo's bookmark list plus this VM's instance.env (design §1.3).
 
-The mechanism is the point: repo template + per-VM instance data -> rendered
+The mechanism is the point: repo list + per-VM instance data -> rendered
 policy, so a pod URL fix is a lab-sync run, not a rebuild. Bookmarks whose
 instance field is missing are dropped; with no instance data at all the task
 skips and leaves any existing policy alone.
@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _labhost as lab
 
 DEST = Path("/etc/firefox/policies/policies.json")
-TEMPLATE = lab.repo_root() / "templates" / "firefox-policies.json"
 BOOKMARKS = lab.repo_root() / "templates" / "firefox-bookmarks.json"
 URL_FIELDS = ("GATEWAY_URL", "FGT_URL", "FMG_URL", "FAZ_URL", "HANDOUT_URL")
 
@@ -33,7 +32,8 @@ def build_bookmarks(specs: list, station: str) -> list:
         if not url:
             continue
         title = spec["title"].replace("{{ STATION }}", station)
-        out.append({"title": title, "url": url + spec.get("suffix", "")})
+        out.append({"Title": title, "URL": url.rstrip("/") + spec.get("suffix", ""),
+                    "Placement": "toolbar"})
     return out
 
 
@@ -42,14 +42,19 @@ def render(inst: dict) -> str:
     specs = json.loads(BOOKMARKS.read_text())
     for spec in specs:
         spec["instance"] = inst
-    subs = {
-        "BOOKMARKS": json.dumps(build_bookmarks(specs, station),
-                                ensure_ascii=False, indent=8),
-        "HANDOUT_URL": inst.get("HANDOUT_URL", ""),
+    # Names and shapes per https://mozilla.github.io/policy-templates/ - Firefox
+    # silently drops a policy whose shape is wrong.
+    policies = {
+        "Bookmarks": build_bookmarks(specs, station),
+        "DisplayBookmarksToolbar": "always",
+        "OverrideFirstRunPage": "",
+        "OverridePostUpdatePage": "",
+        "DontCheckDefaultBrowser": True,
     }
-    rendered = lab.render_template(TEMPLATE, subs)
-    json.loads(rendered)  # sanity: never clobber the policy with invalid JSON
-    return rendered
+    home = inst.get("HANDOUT_URL") or inst.get("GATEWAY_URL", "")
+    if home:
+        policies["Homepage"] = {"URL": home, "StartPage": "homepage"}
+    return json.dumps({"policies": policies}, ensure_ascii=False, indent=2) + "\n"
 
 
 def main() -> int:
@@ -63,7 +68,7 @@ def main() -> int:
         print(f"bookmarks: OK render failed ({exc}); existing policy kept")
         return 0
     changed = lab.write_if_different(DEST, rendered)
-    count = len(json.loads(rendered)["policies"]["Bookmarks"]["Toolbar"])
+    count = len(json.loads(rendered)["policies"]["Bookmarks"])
     state = "CHANGED" if changed else "OK"
     print(f"bookmarks: {state} {count} bookmark(s) rendered from rev "
           f"{lab.rev()} -> {DEST}")
