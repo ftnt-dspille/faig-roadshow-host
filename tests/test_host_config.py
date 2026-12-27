@@ -103,5 +103,16 @@ class DesktopTasks(unittest.TestCase):
                 self.assertEqual(task.main(), 0)
 
 
+class DhcpIdentity(unittest.TestCase):
+    def test_only_where_the_image_has_the_port(self):
+        task = load(REPO / "python/tasks/dhcp_identity.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(task.has_ai_users(Path(tmp)))
+            (Path(tmp) / task.DEST.name).write_text(task.CONTENT)
+            self.assertFalse(task.has_ai_users(Path(tmp)))
+            (Path(tmp) / "01-netcfg.yaml").write_text("network: {ethernets: {ai-users: {}}}")
+            self.assertTrue(task.has_ai_users(Path(tmp)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -46,6 +46,11 @@
     # exported by sync.sh next to secrets.env; every delegate below skips
     # cleanly when its fields are missing, and the motd says "not provisioned".
 
+    - name: DHCP identity (two desktops from one image must not share an address)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/dhcp_identity.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
     - name: Firefox policies (bookmarks bar, per-pod URLs)
       ansible.builtin.command: python3 /opt/lab-host/python/tasks/bookmarks.py
       register: task_out

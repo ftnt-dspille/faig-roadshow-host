@@ -61,7 +61,7 @@ forwarder; key `byod-<student>`) is the handout's job, per design §1.6.
    (`make class-clones` in the pod-provisioning repo writes both files for a class.)
 4. Bootstrap if the guest is not lab-synced yet (the README one-liner), then
    `systemctl restart lab-sync`.
-5. Verify (~5 min): motd identity block; bookmarks bar loads every listed device;
+5. Verify (~5 min): the two desktops have different `ens4` addresses; motd identity block; bookmarks bar loads every listed device;
    wallpaper matches the station; Ctrl+Alt+T opens a titled terminal;
    `systemctl status faig-forwarder` active; and, where FortiAgent is installed,
    one benign turn lands in the gateway's Traffic Log under the station key.
