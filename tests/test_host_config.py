@@ -149,7 +149,7 @@ class LabStatus(unittest.TestCase):
         self.assertEqual((status["student"], status["version"]), ("student03", "abc1234 (worked)"))
         self.assertEqual({d["state"] for d in status["devices"]}, {"ok"})
         self.assertNotIn("S1", str(status))  # reading is open: no serial numbers
-        self.assertIn("Everything works", self.task.page(status, []))
+        self.assertIn("The lab is ready", self.task.page(status, []))
         self.assertFalse(self.build(setup_done=False)["ok"])
 
     def test_what_goes_wrong_is_named(self):

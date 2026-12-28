@@ -223,42 +223,70 @@ def running() -> list:
     return [a.strip("/") for a in busy]
 
 
-PAGE = """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width">
-<title>Lab status {lab}</title>{refresh}<style>body{{font:16px/1.5 sans-serif;max-width:60em;margin:2em auto;padding:0 1em}}
-table{{border-collapse:collapse;width:100%;margin:1em 0 2em}}td,th{{text-align:left;padding:.5em;border-bottom:1px solid #8885}}
-.good{{color:#17834f}}.bad{{color:#c22f1d;font-weight:bold}}form{{display:inline}}button{{padding:.5em 1em;margin-right:1em}}
-:root{{color-scheme:light dark}}@media(prefers-color-scheme:dark){{.good{{color:#5fd39a}}.bad{{color:#ff8f7d}}}}</style>
-<h1>Lab status {lab}</h1><p class="{cls}">{summary}</p><p>Last checked: {checked}. {busy}</p>
-<form method=post action=check><button>Check again</button></form>
+PAGE = """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Lab {lab}</title>{refresh}<style>
+:root{{color-scheme:dark}}*{{box-sizing:border-box}}
+body{{margin:0;background:#242424;color:#c9c9c9;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}}
+header{{border-bottom:1px solid #424242;padding:14px 20px;font-weight:700;color:#fff}}header span{{color:#828282;font-weight:400;margin-left:10px}}
+main{{max-width:720px;margin:24px auto;padding:0 16px;display:grid;gap:16px}}
+.card{{background:#2e2e2e;border:1px solid #424242;border-radius:8px;padding:16px}}
+.top{{display:flex;gap:16px;align-items:center}}.top b{{display:block;font-size:24px;line-height:1.3}}
+.dot{{flex:none;width:10px;height:10px;border-radius:50%;background:currentColor;display:inline-block}}.top .dot{{width:18px;height:18px}}
+.good{{color:#38d9a9}}.bad{{color:#ff8787}}.wait{{color:#ffd43b}}.dim{{color:#a0a0a0;font-size:13px}}
+h2{{font-size:16px;margin:0 0 6px;color:#fff}}
+.row{{border-top:1px solid #424242}}h2+.row{{border-top:0}}
+summary,.line{{display:flex;gap:12px;align-items:center;padding:10px 0}}summary{{cursor:pointer;list-style:none}}
+summary::-webkit-details-marker{{display:none}}summary:after{{content:"\\203A";color:#828282;font-size:20px;line-height:1}}details[open] summary:after{{transform:rotate(90deg)}}
+summary:hover{{color:#fff}}.name{{flex:1;font-weight:600}}
+dl{{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 12px 22px;font-size:14px}}dt{{color:#a0a0a0}}dd{{margin:0}}
+.do{{display:flex;flex-wrap:wrap;gap:8px}}form{{margin:0}}
+button,.do a{{font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid #424242;background:#2e2e2e;color:#fff;cursor:pointer;text-decoration:none;display:inline-block}}
+button:hover,.do a:hover{{background:#3b3b3b}}.main{{background:#3b5bdb;border-color:#3b5bdb}}.main:hover{{background:#364fc7}}
+:focus-visible{{outline:2px solid #748ffc;outline-offset:2px}}
+</style>
+<header>FortiAIGate workshop<span>{lab}</span></header><main>
+<div class="card top"><i class="dot {cls}"></i><div><b>{summary}</b><span class=dim>{checked}</span></div></div>
+<div class=do><form method=post action=check><button class=main>Check again</button></form>
 <form method=post action=update><button>Get lab updates</button></form>
-<form method=post action=reset onsubmit="return confirm('Forget this student\'s progress?')"><button>Reset progress</button></form>
-<h2>Devices</h2><table><tr><th>Device<th>Working<th>Licensed<th>Version{devices}</table>
-<h2>Lab updates</h2><table><tr><th>Machine<th>Worked<th>Version<th>Applied{updates}</table>
-<h2>Progress</h2><table><tr><th>Chapter<th>Step<th>Done{progress}</table></html>"""
-
-
-def mark(value, why: str = "") -> str:
-    if value is None:
-        return f"<td>{html.escape(why) or '-'}"
-    return f'<td class={"good" if value else "bad"}>{"Yes" if value else "No"}{": " + html.escape(why) if why else ""}'
+<form method=post action=reset onsubmit="return confirm('Forget the progress in this lab?')"><button>Reset progress</button></form></div>
+<section class=card><h2>Machines</h2>{machines}</section>
+<section class=card><h2>Progress</h2>{progress}</section></main></html>"""
 
 
 def page(status: dict, busy: list) -> str:
     def text(value) -> str:
         return html.escape(str(value or "-"))
-    ok = status.get("ok")
-    summary = ("No check has finished yet." if not status else "Everything works." if ok
-               else "The lab is still setting itself up." if not status.get("setup_done") else "Something needs attention.")
+
+    def at(stamp: str | None) -> str:  # 2026-01-05T14:03:09Z -> 14:03 UTC on 2026-01-05
+        return html.escape(f"{stamp[11:16]} UTC on {stamp[:10]}") if stamp else "-"
+
+    updates = {u["machine"]: u for u in status.get("updates", [])}
+    machines = [*status.get("devices", [])] + [
+        {"name": n, "ok": True, "why": None, "licensed": None, "version": None} for n in updates if n == CONTROLLER]
+    rows = []
+    for d in machines:
+        new = updates.get(d["name"])
+        good = d["ok"] and (not new or new["ok"])
+        said = "OK" if good else text(d["why"] or (new or {}).get("why") or "Not working")
+        facts = [("Works", "Yes") if d["ok"] else ("Problem", text(d["why"]))]
+        facts += [("License", "Valid" if d["licensed"] else "Not valid")] if d["licensed"] is not None else []
+        facts += [("Version", text(d["version"]))] if d["version"] else []
+        facts += [("Lab updates", f"{text(new['commit'])}, {'applied' if new['ok'] else 'failed'} {at(new['applied_at'])}"
+                   if new["commit"] else text(new["why"]))] if new else []
+        rows.append(f'<details class=row{"" if good else " open"}><summary><i class="dot {"good" if good else "bad"}"></i>'
+                    f'<span class=name>{text(d["name"])}</span><span class={"good" if good else "bad"}>{said}</span></summary>'
+                    f'<dl>{"".join(f"<dt>{k}<dd>{v}" for k, v in facts)}</dl></details>')
+    steps = [f'<div class="row line"><i class="dot {"good" if s["done"] else "dim"}"></i><span class=name>{text(s["label"])}</span>'
+             f'<span class={"good" if s["done"] else "dim"}>{"Done" if s["done"] else "Not yet"}</span></div>' for s in status.get("progress", [])]
+    wrong = sum("dot bad" in r for r in rows)
+    ok, ready = status.get("ok"), status.get("setup_done")
     return PAGE.format(
-        lab=html.escape(status.get("student", "")), cls="good" if ok else "bad", summary=summary, checked=text(status.get("time")),
+        lab=html.escape(status.get("student", "")), cls="good" if ok else "bad" if ready else "wait",
+        summary="No check has finished yet" if not status else "The lab is ready" if ok else "The lab is still setting itself up"
+        if not ready else f"{wrong} machine{'s' if wrong != 1 else ''} need{'s' if wrong == 1 else ''} attention",
         refresh='<meta http-equiv=refresh content=10>' if busy or not status else "",
-        busy="Working on it; this page refreshes by itself." if busy else "",
-        devices="".join(f"<tr><td>{text(d['name'])}{mark(d['ok'], d['why'])}{mark(d['licensed'])}<td>{text(d['version'])}"
-                        for d in status.get("devices", [])),
-        updates="".join(f"<tr><td>{text(u['machine'])}{mark(u['ok'], u['why'] or '')}<td>{text(u['commit'])}<td>{text(u['applied_at'])}"
-                        for u in status.get("updates", [])),
-        progress="".join(f"<tr><td>{text(s['chapter'])}<td>{text(s['label'])}<td>{'Yes' if s['done'] else 'Not yet'}"
-                         for s in status.get("progress", [])))
+        checked="Working on it. This page refreshes by itself." if busy or not status else f"Last checked at {at(status.get('time'))}",
+        machines="".join(rows), progress="".join(steps))
 
 
 def allowed(header: str, password: str) -> bool:
