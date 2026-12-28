@@ -100,3 +100,8 @@
       ansible.builtin.command: python3 /opt/lab-host/python/tasks/status_page.py
       register: task_out
       changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: No reboot from inside the lab controller
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/no_inside_reboot.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"

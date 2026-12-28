@@ -94,6 +94,7 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 | `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), default apps for the dock's icons, generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
 | `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it (installs `librsvg2-common` once, or XFCE can't draw it) — the badguy seat is data, never a second image |
 | `desktop_notes.py` | **Lab Notes** icon: opens the guide's commands for this station, with Copy buttons. The page comes from the guide at `GUIDE_URL`; nothing of it is in this repo |
+| `no_inside_reboot.py` | on the lab controller only: refuses `reboot`, which would leave the container without its network |
 | `status_page.py` | on the lab controller only: the status page (`python/lab_status.py`, port 8080) and a health check every ten minutes |
 | `desktop_session.py` | adds `XAUTHORITY` to the KasmVNC startup file, so Firefox (a snap) can open on the desktop |
 | `dhcp_identity.py` | makes the AI Users port ask for an address by its network card; the desktops share one image and machine-id, and would otherwise both get the same address |
@@ -123,3 +124,11 @@ without a restart. `main` is where work is prepared; nothing reaches a class unt
 To have it at once, use **Get lab updates** on the lab's status page. `/var/lib/lab-host/sync.json` on each machine
 says which version it has and whether it worked; the status page shows it for all of them. If git can't be reached or
 a task fails, the lab keeps running as it was, and the machine tries again ten minutes later.
+
+## Restarting a machine
+
+- **The lab controller (`svc-onboard`):** power it off and on in Fabric Studio, or with
+  `fabric_studio.admin.power_cycle(client, vm_id)`. Never reboot it from inside: Fabric Studio doesn't connect the
+  new network ports that the container gets, and its **Synchronize** doesn't repair that. If a lab's status page is
+  dark while Fabric Studio says that the machine runs, this is the first thing to try.
+- **The desktops:** either way works, also from the desktop's own menu.
