@@ -15,5 +15,5 @@
   <text x="96" y="836" font-family="DejaVu Sans, sans-serif" font-size="128" font-weight="bold" fill="{{ ACCENT }}">{{ STATION_UPPER }}</text>
   <text x="100" y="912" font-family="DejaVu Sans, sans-serif" font-size="46" font-weight="bold" fill="{{ FG }}">{{ SUBLINE }}</text>
   <text x="100" y="972" font-family="DejaVu Sans, sans-serif" font-size="30" fill="{{ MUTED }}">{{ SCENARIO }}</text>
-  <text x="100" y="1024" font-family="DejaVu Sans, sans-serif" font-size="24" fill="{{ MUTED }}">FortiAIGate Roadshow · every screenshot must name its station</text>
+  <text x="100" y="1024" font-family="DejaVu Sans, sans-serif" font-size="24" fill="{{ MUTED }}">FortiAIGate Roadshow</text>
 </svg>

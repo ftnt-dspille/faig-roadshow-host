@@ -92,6 +92,7 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 | `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-bookmarks.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
 | `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
 | `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it (installs `librsvg2-common` once, or XFCE can't draw it) — the badguy seat is data, never a second image |
+| `desktop_session.py` | adds `XAUTHORITY` to the KasmVNC startup file, so Firefox (a snap) can open on the desktop |
 | `dhcp_identity.py` | makes the AI Users port ask for an address by its network card; the desktops share one image and machine-id, and would otherwise both get the same address |
 | `faig_forwarder.py` | installs + enables `faig-forwarder.service`: `127.0.0.1:19090` → `GATEWAY_URL` (plain HTTP on loopback, certificate checked on the way out; the engine's TLS quirks, constraint F-C) |
 | `fortiagent_station.py` | injects the provider `faig-roadshow-station` + the station key through the FortiAgent engine API (consent version read live, never hardcoded); skips cleanly until the engine exists on the image |

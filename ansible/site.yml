@@ -61,6 +61,11 @@
       register: task_out
       changed_when: "'CHANGED' in task_out.stdout"
 
+    - name: Firefox can open on the KasmVNC desktop
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_session.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
     - name: Terminal keybind, launcher, station identity shell
       ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_terminal.py
       register: task_out

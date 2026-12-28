@@ -103,6 +103,17 @@ class DesktopTasks(unittest.TestCase):
                 self.assertEqual(task.main(), 0)
 
 
+class DesktopSession(unittest.TestCase):
+    def test_the_export_comes_before_the_session_and_only_once(self):
+        task = load(REPO / "python" / "tasks" / "desktop_session.py")
+        once = task.with_export("#!/bin/sh\nexec startxfce4\n")
+        self.assertEqual(once.splitlines(), ["#!/bin/sh", task.EXPORT, "exec startxfce4"])
+        self.assertEqual(task.with_export(once), once)
+
+    def test_the_wallpaper_has_no_note_to_authors(self):
+        self.assertNotIn("screenshot", (REPO / "templates" / "wallpaper.svg").read_text())
+
+
 class DhcpIdentity(unittest.TestCase):
     def test_only_where_the_image_has_the_port(self):
         task = load(REPO / "python/tasks/dhcp_identity.py")
