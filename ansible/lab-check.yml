@@ -19,6 +19,10 @@
           show application list shadow-ai-monitor
           show system fortiaigate
           diagnose sys fortiaigate guardrails | grep count:
+          execute log filter category event
+          execute log filter view-lines 100
+          execute log filter field cfgpath application.list
+          execute log display
       environment:
         SSHPASS: "{{ ansible_password }}"
       delegate_to: localhost

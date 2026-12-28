@@ -141,13 +141,29 @@ def reached(hosts: dict) -> set:
     return shown
 
 
-def progress(true_now: set, before: dict, student: str) -> dict:
+def blocked_ai_at(hosts: dict, since: int) -> int | None:
+    """When the FortiGate's own log shows the block going on, after `since`. The check runs every ten minutes, so it
+    can miss a block that a student turns on and off again. Both times are in milliseconds since 1970."""
+    log = hosts.get("fgt", {}).get("progress", {}).get("stdout") or ""
+    times = [int(at[1]) // 1_000_000 for line in log.splitlines()
+             if 'cfgpath="application.list"' in line and (at := re.search(r"\beventtime=(\d{19})\b", line))
+             and re.search(rf"\bcategory\[[^\]]*\b{GENERATIVE_AI}\b", line) and not re.search(r"\baction\[(pass|reset)", line)]
+    return min((t for t in times if t > since), default=None)
+
+
+def progress(true_now: set, before: dict, student: str, hosts: dict | None = None) -> dict:
     """{step: first time seen}, for this student. A step stays done. Another student in the same lab starts again."""
-    seen = dict(before.get("seen", {})) if before.get("student") == student else {}
+    now = int(time.time() * 1000)
+    same = before.get("student") == student
+    seen = dict(before.get("seen", {})) if same else {}
+    since = before.get("since", 0) if same else now  # the log can hold what an earlier student did
+    at = blocked_ai_at(hosts or {}, since)
+    if at:
+        seen.setdefault("ai-block", at)
     for step, _, _ in STEPS:
         if step in true_now:
-            seen.setdefault(step, int(time.time() * 1000))
-    return {"student": student, "seen": seen}
+            seen.setdefault(step, now)
+    return {"student": student, "since": since, "seen": seen}
 
 
 def build(hosts: dict, seats: list, sync: dict, setup_done: bool, instance: dict, seen: dict) -> dict:
@@ -178,7 +194,7 @@ def check() -> int:
     seats = lab_play.desktops(lab.instance_field("LAB_DESKTOPS"))
     code, out = lab_play.play([HERE.parent / "ansible" / "lab-check.yml"], as_json=True, timeout=240)
     hosts, instance = by_host(out), lab.instance()
-    done = progress(reached(hosts), read(PROGRESS), instance.get("STUDENT_ID", ""))
+    done = progress(reached(hosts), read(PROGRESS), instance.get("STUDENT_ID", ""), hosts)
     status = build(hosts, list(seats), read(SYNC), SETUP_DONE.is_file(), instance, done["seen"])
     write(PROGRESS, done)
     write(STATUS, status)

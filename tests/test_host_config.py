@@ -192,6 +192,16 @@ FGT # count: %s
         self.assertEqual(self.steps("pass", "enable", 52), {"fgt-connector"})
         self.assertEqual(self.task.reached({}), set())
 
+    def test_a_short_block_counts_from_the_fortigates_log(self):
+        line = ('1: date=2026-01-01 eventtime=1700000000000000000 cfgpath="application.list" cfgobj="shadow-ai-monitor" '
+                'cfgattr="entries:1[category[36(GenAI)]%s]"')
+        hosts = lambda extra="": {"fgt": {"progress": {"stdout": line % extra}}}
+        mine = {"student": "student03", "since": 1699999999999, "seen": {}}
+        self.assertEqual(self.task.progress(set(), mine, "student03", hosts())["seen"], {"ai-block": 1700000000000})
+        self.assertEqual(self.task.progress(set(), mine, "student03", hosts("action[pass]"))["seen"], {})
+        self.assertEqual(self.task.progress(set(), mine, "student04", hosts())["seen"], {}, "an earlier student's block")
+        self.assertEqual(self.task.progress(set(), {}, "student03", hosts())["seen"], {}, "from before the record began")
+
     def test_a_step_stays_done_for_the_same_student(self):
         first = self.task.progress({"fgt-connector"}, {}, "student03")
         self.assertEqual(self.task.progress(set(), first, "student03"), first)
