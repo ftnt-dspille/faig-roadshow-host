@@ -192,6 +192,18 @@ FGT # count: %s
         self.assertEqual(self.steps("pass", "enable", 52), {"fgt-connector"})
         self.assertEqual(self.task.reached({}), set())
 
+    def test_reset_forgets_the_progress(self):
+        with tempfile.TemporaryDirectory() as d:
+            kept = {n: Path(d) / f"{n}.json" for n in ("PROGRESS", "STATUS")}
+            with mock.patch.multiple(self.task, **kept), mock.patch.object(self.task.subprocess, "run"), \
+                    mock.patch.object(self.task.lab, "instance_field", return_value="student03"):
+                self.task.write(kept["PROGRESS"], {"student": "student03", "since": 0, "seen": {"ai-block": 5}})
+                self.task.write(kept["STATUS"], {"ok": True, "progress": [{"name": "ai-block", "done": True, "when": 5}]})
+                self.task.reset()
+                self.assertEqual(self.task.read(kept["PROGRESS"])["seen"], {})
+                self.assertGreater(self.task.read(kept["PROGRESS"])["since"], 0)
+                self.assertEqual(self.task.read(kept["STATUS"]), {"ok": True, "progress": [{"name": "ai-block", "done": False, "when": None}]})
+
     def test_a_short_block_counts_from_the_fortigates_log(self):
         line = ('1: date=2026-01-01 eventtime=1700000000000000000 cfgpath="application.list" cfgobj="shadow-ai-monitor" '
                 'cfgattr="entries:1[category[36(GenAI)]%s]"')

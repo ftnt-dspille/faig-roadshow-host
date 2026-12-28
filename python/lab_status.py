@@ -2,11 +2,12 @@
 """The lab's health: checked by its own controller (svc-onboard), for its own devices only.
 
     lab_status.py check     sign in to every device with Ansible and write /var/lib/lab-host/status.json
-    lab_status.py serve     the status page, its JSON and two buttons, on port 8080
+    lab_status.py serve     the status page, its JSON and its buttons, on port 8080
 
     GET  /              the page
     GET  /status.json   the same as JSON (see build() for the format)
     POST /check         run the health check now
+    POST /reset         forget the student's progress, for the next class in the same lab
     POST /update        look for a new released version of this repo and apply it here and on the desktops
 
 Reading is open, for the instructor's page, so nothing secret or sensitive goes in. The buttons ask for the class
@@ -203,6 +204,18 @@ def check() -> int:
     return 0
 
 
+def reset() -> None:
+    """Forget the student's progress. A step that is still set up in the lab, such as a connector that is on, counts
+    again at the next check: undo it there as well. The FortiGate's log counts from now on only."""
+    subprocess.run(["systemctl", "stop", ACTIONS["/check"]], check=False)  # it would write the old record back
+    write(PROGRESS, progress(set(), {}, lab.instance_field("STUDENT_ID")))
+    status = read(STATUS)
+    for step in status.get("progress", []):
+        step.update(done=False, when=None)
+    if status:
+        write(STATUS, status)
+
+
 def running() -> list:
     """Which of the buttons' jobs is busy right now."""
     busy = [a for a, unit in ACTIONS.items() if subprocess.run(
@@ -218,6 +231,7 @@ table{{border-collapse:collapse;width:100%;margin:1em 0 2em}}td,th{{text-align:l
 <h1>Lab status {lab}</h1><p class="{cls}">{summary}</p><p>Last checked: {checked}. {busy}</p>
 <form method=post action=check><button>Check again</button></form>
 <form method=post action=update><button>Get lab updates</button></form>
+<form method=post action=reset onsubmit="return confirm('Forget this student\'s progress?')"><button>Reset progress</button></form>
 <h2>Devices</h2><table><tr><th>Device<th>Working<th>Licensed<th>Version{devices}</table>
 <h2>Lab updates</h2><table><tr><th>Machine<th>Worked<th>Version<th>Applied{updates}</table>
 <h2>Progress</h2><table><tr><th>Chapter<th>Step<th>Done{progress}</table></html>"""
@@ -284,10 +298,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
             self.reply(403, "Use the buttons on the status page.")
         elif self.signed_in():
-            if self.path not in ACTIONS:
+            if self.path not in (*ACTIONS, "/reset"):
                 self.reply(404, "Not here")
                 return
-            subprocess.run(["systemctl", "start", "--no-block", ACTIONS[self.path]], check=False)
+            if self.path == "/reset":
+                reset()
+            subprocess.run(["systemctl", "start", "--no-block", ACTIONS.get(self.path, ACTIONS["/check"])], check=False)
             self.reply(303, Location="./")
 
 

@@ -132,3 +132,9 @@ a task fails, the lab keeps running as it was, and the machine tries again ten m
   new network ports that the container gets, and its **Synchronize** doesn't repair that. If a lab's status page is
   dark while Fabric Studio says that the machine runs, this is the first thing to try.
 - **The desktops:** either way works, also from the desktop's own menu.
+
+## Using a lab for another class
+
+On the lab's status page, use **Reset progress**. It forgets which steps the student finished. A step that is still
+set up in the lab counts again at the next check, so undo it first: the connector and the AI block on the FortiGate, and
+the Python chapter's files on ws-badguy. A new copy of a lab starts with nothing done.
