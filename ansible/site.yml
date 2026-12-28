@@ -66,6 +66,11 @@
       register: task_out
       changed_when: "'CHANGED' in task_out.stdout"
 
+    - name: Lab notes (the guide's commands, with Copy buttons)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_notes.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
     - name: Terminal keybind, launcher, station identity shell
       ansible.builtin.command: python3 /opt/lab-host/python/tasks/desktop_terminal.py
       register: task_out
@@ -88,5 +93,10 @@
 
     - name: Badguy story material (stubs and seeds, inert)
       ansible.builtin.command: python3 /opt/lab-host/python/tasks/story_badguy.py
+      register: task_out
+      changed_when: "'CHANGED' in task_out.stdout"
+
+    - name: Status page and regular health check (lab controller only)
+      ansible.builtin.command: python3 /opt/lab-host/python/tasks/status_page.py
       register: task_out
       changed_when: "'CHANGED' in task_out.stdout"

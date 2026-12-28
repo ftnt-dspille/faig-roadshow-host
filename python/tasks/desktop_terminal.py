@@ -9,6 +9,9 @@
 - /usr/local/bin/lab-terminal + a .desktop launcher on the Desktop and in
   /usr/local/share/applications (Whisker favorites deliberately skipped -
   panel XML is fiddly; keybind + desktop icon carry the UX, design §1.2).
+- ~/.config/xfce4/helpers.rc names the terminal, files and browser apps. Without
+  it the dock's icons ask the student to choose an application.
+- xfce4-terminal pastes several lines without a warning window.
 - ~/.bashrc sources station-env.sh (marker-guarded) so every terminal,
   keybind- or launcher-opened, starts with the identity loaded.
 
@@ -44,6 +47,15 @@ Exec=lab-terminal
 Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
+"""
+
+
+HELPERS = "TerminalEmulator=xfce4-terminal\nFileManager=thunar\nWebBrowser=firefox\n"
+TERMINAL_SETTINGS = """<?xml version="1.1" encoding="UTF-8"?>
+
+<channel name="xfce4-terminal" version="1.0">
+  <property name="misc-show-unsafe-paste-dialog" type="bool" value="false"/>
+</channel>
 """
 
 
@@ -125,6 +137,14 @@ def main() -> int:
     if desktop.is_dir() and lab.write_if_different(
             desktop / "lab-terminal.desktop", DESKTOP_ENTRY, mode=0o755, owner=name):
         changed.append("launcher(Desktop)")
+    helpers = Path(home) / ".config" / "xfce4" / "helpers.rc"
+    if helpers.parent.is_dir() and lab.write_if_different(helpers, HELPERS, owner=name):
+        changed.append("helpers.rc")
+    # A settings file that is already there belongs to XFCE, which rewrites it.
+    terminal = lab.xfconf_dir(home) / "xfce4-terminal.xml"
+    if terminal.parent.is_dir() and not terminal.exists():
+        lab.write_if_different(terminal, TERMINAL_SETTINGS, owner=name)
+        changed.append("terminal settings")
     channel = lab.xfconf_dir(home) / "xfce4-keyboard-shortcuts.xml"
     if channel.is_file():
         if set_keybind(channel):

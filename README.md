@@ -62,6 +62,7 @@ FGT_URL=https://<pod-host>:13002         # the pod's device UIs
 FMG_URL=https://<pod-host>:13044
 FAZ_URL=https://<pod-host>:13048
 HANDOUT_URL=https://<guide-host>/...     # the class handout page
+GUIDE_URL=https://<guide-host>/doc       # the guide, for the Lab Notes page
 # optional:
 FAIG_CLASS_MODEL=<model-id>              # pin the class model (else first discovered)
 GATEWAY_TLS_VERIFY=no                    # only for a gateway without a trusted certificate
@@ -90,8 +91,10 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 | Task family (`python/tasks/`) | What it does |
 |---|---|
 | `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-bookmarks.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
-| `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
+| `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), default apps for the dock's icons, generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
 | `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it (installs `librsvg2-common` once, or XFCE can't draw it) — the badguy seat is data, never a second image |
+| `desktop_notes.py` | **Lab Notes** icon: opens the guide's commands for this station, with Copy buttons. The page comes from the guide at `GUIDE_URL`; nothing of it is in this repo |
+| `status_page.py` | on the lab controller only: the status page (`python/lab_status.py`, port 8080) and a health check every ten minutes |
 | `desktop_session.py` | adds `XAUTHORITY` to the KasmVNC startup file, so Firefox (a snap) can open on the desktop |
 | `dhcp_identity.py` | makes the AI Users port ask for an address by its network card; the desktops share one image and machine-id, and would otherwise both get the same address |
 | `faig_forwarder.py` | installs + enables `faig-forwarder.service`: `127.0.0.1:19090` → `GATEWAY_URL` (plain HTTP on loopback, certificate checked on the way out; the engine's TLS quirks, constraint F-C) |
@@ -106,3 +109,17 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 an interrupted export can silently zero recently-written small files at every
 power action. The cure after any snapshot+link: `vm_lifecycle reinstall` once
 (boots a clean disk from the new firmware) and then re-verify.
+
+## Changing labs that are already running
+
+Every machine follows the `class` branch: it looks for a new version at boot and every ten minutes, and applies it
+without a restart. `main` is where work is prepared; nothing reaches a class until it's on `class`.
+
+1. Change what a desktop has with a task in `python/tasks/`, or change the lab's devices with a playbook in
+   `ansible/lab-tasks/` (rules in `ansible/lab.yml`). Tasks have to be safe to repeat.
+2. `make check`, merge to `main`, try it on one lab (`BRANCH=main` in `/etc/lab-sync.env`, then `lab-sync`).
+3. Release it: `git push origin main:class`.
+
+To have it at once, use **Get lab updates** on the lab's status page. `/var/lib/lab-host/sync.json` on each machine
+says which version it has and whether it worked; the status page shows it for all of them. If git can't be reached or
+a task fails, the lab keeps running as it was, and the machine tries again ten minutes later.

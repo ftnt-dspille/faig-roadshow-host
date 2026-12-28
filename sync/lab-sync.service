@@ -7,7 +7,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/lab-sync
-RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target

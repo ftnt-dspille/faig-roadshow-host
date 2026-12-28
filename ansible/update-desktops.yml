@@ -1,0 +1,8 @@
+---
+- name: The desktops look for lab updates too
+  hosts: desktops
+  gather_facts: false
+  tasks:
+    - name: Pull and apply
+      ansible.builtin.command: /usr/local/sbin/lab-sync
+      changed_when: true

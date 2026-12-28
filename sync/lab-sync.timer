@@ -1,9 +1,11 @@
 [Unit]
-Description=Re-apply lab-host config periodically (optional; disabled by default)
+Description=Look for a new released version of the lab-host config repo
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=15min
+OnBootSec=15min
+OnUnitActiveSec=10min
+RandomizedDelaySec=2min
+Unit=lab-sync-timer.service
 
 [Install]
 WantedBy=timers.target

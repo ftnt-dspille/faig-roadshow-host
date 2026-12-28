@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply a new released version of the lab-host config repo, if there is one
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-sync --if-new

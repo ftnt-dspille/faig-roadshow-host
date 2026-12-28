@@ -1,0 +1,66 @@
+---
+# The lab controller's health check. It signs in to every device with the logins of the lab's config backup and reads
+# its status. It changes nothing. python/lab_status.py reads the results by the names registered here.
+- name: FortiGate
+  hosts: fortigates
+  gather_facts: false
+  tasks:
+    - name: status
+      fortinet.fortios.fortios_monitor_fact:
+        selector: system_status
+    - name: license
+      fortinet.fortios.fortios_monitor_fact:
+        selector: license_status
+    - name: progress
+      ansible.builtin.command:
+        argv: [sshpass, -e, ssh, -o, StrictHostKeyChecking=no, -o, UserKnownHostsFile=/dev/null, -o, ConnectTimeout=10,
+               -o, PubkeyAuthentication=no, "{{ ansible_user }}@{{ ansible_host }}"]
+        stdin: |
+          show application list shadow-ai-monitor
+          show system fortiaigate
+          diagnose sys fortiaigate guardrails | grep count:
+      environment:
+        SSHPASS: "{{ ansible_password }}"
+      delegate_to: localhost
+      vars:
+        ansible_connection: local
+      changed_when: false
+      failed_when: false
+
+- name: FortiManager
+  hosts: fortimanagers
+  gather_facts: false
+  tasks:
+    - name: status
+      fortinet.fortimanager.fmgr_fact:
+        facts: {selector: sys_status, params: {}}
+
+- name: FortiAnalyzer
+  hosts: fortianalyzers
+  gather_facts: false
+  tasks:
+    - name: status
+      fortinet.fortianalyzer.faz_fact:
+        facts: {selector: sys_status, params: {}}
+
+- name: Desktops
+  hosts: desktops
+  gather_facts: false
+  tasks:
+    - name: status
+      ansible.builtin.command: cat /var/lib/lab-host/sync.json
+      changed_when: false
+      failed_when: false
+    - name: progress
+      ansible.builtin.shell: |
+        cd /home/admin || exit 0
+        [ -d faig-py ] && echo py-venv
+        [ -e .config/pyfortiaigate/.env ] && echo py-settings
+        ls pyfortiaigate/examples/workshop/0*.py >/dev/null 2>&1 && ! grep -q FIXME pyfortiaigate/examples/workshop/0*.py && echo py-fixmes
+        true
+      changed_when: false
+      failed_when: false
+    - name: screen
+      ansible.builtin.command: pgrep -x xfce4-session
+      changed_when: false
+      failed_when: false

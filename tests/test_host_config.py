@@ -110,8 +110,102 @@ class DesktopSession(unittest.TestCase):
         self.assertEqual(once.splitlines(), ["#!/bin/sh", task.EXPORT, "exec startxfce4"])
         self.assertEqual(task.with_export(once), once)
 
+    def test_the_notes_come_from_the_guide(self):
+        task = load(REPO / "python" / "tasks" / "desktop_notes.py")
+        self.assertEqual(task.notes_url("https://guide.example.com/doc/", "badguy"),
+                         "https://guide.example.com/doc/desktop-notes/ws-badguy.html")
+        self.assertEqual(task.notes_url("", "badguy"), "")
+        self.assertEqual(task.notes_url("https://guide.example.com/doc", "../x"), "")
+        with mock.patch.object(task.urllib.request, "urlopen", side_effect=OSError):
+            self.assertEqual(task.fetch("https://guide.example.com/doc"), "")
+
     def test_the_wallpaper_has_no_note_to_authors(self):
         self.assertNotIn("screenshot", (REPO / "templates" / "wallpaper.svg").read_text())
+
+
+class LabStatus(unittest.TestCase):
+    """The controller's check, from Ansible's JSON to the page."""
+
+    def setUp(self):
+        sys.path.insert(0, str(REPO / "python"))
+        self.task = load(REPO / "python" / "lab_status.py")
+        good = {"response_data": {"Version": "v8.0.1-build0189 (GA)", "Serial Number": "S1", "License Status": "Valid"}}
+        self.hosts = {
+            "fgt": {"status": {"meta": {"version": "v8.0.4", "build": 1, "serial": "S0"}},
+                    "license": {"meta": {"results": {"vm": {"valid": True}}}}},
+            "fmg": {"status": {"meta": good}}, "faz": {"status": {"meta": good}},
+            "ws-goodguy": {"screen": {"rc": 0}, "status": {"rc": 0, "stdout": '{"ok": true, "commit": "abc1234"}'}},
+        }
+
+    def build(self, setup_done=True):
+        return self.task.build(self.hosts, ["ws-goodguy"], {"ok": True, "commit": "abc1234"}, setup_done, {"STUDENT_ID": "student03"}, {})
+
+    def test_a_good_lab(self):
+        status = self.build()
+        self.assertTrue(status["ok"])
+        self.assertEqual([d["name"] for d in status["devices"]], ["fgt", "fmg", "faz", "ws-goodguy"])
+        self.assertEqual({s["done"] for s in status["progress"]}, {False})
+        self.assertEqual([s["name"] for s in status["progress"]], ["ai-block", "fgt-connector", "py-venv", "py-settings", "py-fixmes"])
+        self.assertEqual((status["student"], status["version"]), ("student03", "abc1234 (worked)"))
+        self.assertEqual({d["state"] for d in status["devices"]}, {"ok"})
+        self.assertNotIn("S1", str(status))  # reading is open: no serial numbers
+        self.assertIn("Everything works", self.task.page(status, []))
+        self.assertFalse(self.build(setup_done=False)["ok"])
+
+    def test_what_goes_wrong_is_named(self):
+        self.hosts["fgt"]["license"]["meta"]["results"]["vm"]["valid"] = False
+        self.hosts["fmg"]["status"] = {"unreachable": True}
+        self.hosts["ws-goodguy"]["screen"]["rc"] = 1
+        why = {d["name"]: d["why"] for d in self.build()["devices"]}
+        self.assertIn("license", why["fgt"])
+        self.assertIn("sign in", why["fmg"])
+        self.assertIn("web desktop", why["ws-goodguy"])
+        self.assertEqual(why["faz"], "")
+
+    def test_a_machine_that_never_updated_is_not_ok(self):
+        self.hosts["ws-goodguy"]["status"] = {"rc": 1, "stdout": ""}
+        self.assertFalse(self.build()["ok"])
+
+    GATE = """config application list
+    edit "shadow-ai-monitor"
+        config entries
+            edit 1
+                set category 36
+                set action %s
+            next
+        end
+    next
+end
+config system fortiaigate
+    set status %s
+    set server "gateway.example.com"
+end
+FGT # count: %s
+"""
+
+    def steps(self, *gate):
+        return self.task.reached({"fgt": {"progress": {"stdout": self.GATE % gate}}})
+
+    def test_progress_from_the_fortigate(self):
+        self.assertEqual(self.steps("pass", "disable", 0), set())
+        self.assertEqual(self.steps("block", "enable", 0), {"ai-block"})
+        self.assertEqual(self.steps("pass", "enable", 52), {"fgt-connector"})
+        self.assertEqual(self.task.reached({}), set())
+
+    def test_a_step_stays_done_for_the_same_student(self):
+        first = self.task.progress({"fgt-connector"}, {}, "student03")
+        self.assertEqual(self.task.progress(set(), first, "student03"), first)
+        self.assertEqual(self.task.progress(set(), first, "student04")["seen"], {})
+
+    def test_the_login(self):
+        token = "Basic YWRtaW46c2VjcmV0"  # admin:secret
+        self.assertTrue(self.task.allowed(token, "secret"))
+        self.assertFalse(self.task.allowed(token, "other"))
+        self.assertFalse(self.task.allowed("Basic YWRtaW46", ""))
+
+    def test_text_from_a_device_is_escaped(self):
+        self.hosts["fgt"]["status"]["meta"]["version"] = "<script>"
+        self.assertNotIn("<script>", self.task.page(self.build(), []))
 
 
 class DhcpIdentity(unittest.TestCase):

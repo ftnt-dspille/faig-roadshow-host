@@ -1,0 +1,14 @@
+---
+# Changes to a lab's own devices, applied by the lab controller (svc-onboard) in every running lab.
+#
+# To change all labs without cloning again: add a file to ansible/lab-tasks/, test it, and release it to the class
+# branch. A file is one play, or more, for the groups fortigates, fortimanagers, fortianalyzers or desktops. Files
+# run in name order, at every boot and whenever a new version is released, so a task has to be safe to repeat.
+# Logins and addresses come from the lab's own config backup. This repo is public: never put one in a task.
+- name: The lab controller reaches the lab's devices
+  hosts: fortigates
+  gather_facts: false
+  tasks:
+    - name: Sign in to the FortiGate
+      fortinet.fortios.fortios_monitor_fact:
+        selector: system_status
