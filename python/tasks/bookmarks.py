@@ -45,7 +45,8 @@ def render(inst: dict) -> str:
     }
     home = inst.get("HANDOUT_URL") or inst.get("GATEWAY_URL", "")
     if home:
-        policies["Homepage"] = {"URL": home, "StartPage": "homepage"}
+        # Behind the Home button only: a class gateway has a self-signed certificate, so as the first page it is a warning.
+        policies["Homepage"] = {"URL": home, "StartPage": "none"}
     return json.dumps({"policies": policies}, ensure_ascii=False, indent=2) + "\n"
 
 

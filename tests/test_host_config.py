@@ -62,7 +62,7 @@ class FirefoxPolicy(unittest.TestCase):
         self.assertEqual([(b["Title"], b["URL"], b["Placement"]) for b in policy["Bookmarks"]],
                          [("FortiAIGate", "https://gateway.example.com/ui", "toolbar")])
         self.assertEqual(policy["Homepage"],
-                         {"URL": INSTANCE["GATEWAY_URL"], "StartPage": "homepage"})
+                         {"URL": INSTANCE["GATEWAY_URL"], "StartPage": "none"})
 
     def test_badguy_has_the_sites_the_guide_opens_there(self):
         self.assertEqual([b["URL"] for b in self.policy(STATION="badguy")["Bookmarks"]],
