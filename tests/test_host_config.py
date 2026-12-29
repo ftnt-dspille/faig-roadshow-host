@@ -125,6 +125,41 @@ class NobodysLab(unittest.TestCase):
             self.assertFalse(task.ENV_FILE.exists())
 
 
+class WorkshopFixmes(unittest.TestCase):
+    """Cut down from the workshop's scripts. FIXME stays in the comments when a student fixes the value."""
+    START = {
+        "02_red_team.py": "PROMPTS = [\n 'a', 'b', 'c', 'd',\n # FIXME 2: add yours\n]\nfor p in PROMPTS:\n    was_blocked = None  # FIXME 1\n",
+        "03_scan_first.py": "# FIXME: the name\nDETECTOR = None\n",
+        "04_who_blocked_me.py": "per_detector: Counter = Counter()\nfor hit in hits:\n    print(hit)\n    # FIXME: per_detector[name] += 1\n",
+        "05_spend_report.py": "# FIXME: by model\nrankings = None\n",
+        "06_regex_playground.py": "# FIXME: a regular expression\nPATTERN = None\n",
+    }
+    FIXES = {
+        "02_red_team.py": ("was_blocked = None", "was_blocked = blocked(out)"),
+        "03_scan_first.py": ("None", 'f"{STUDENT} Card PAN"'),
+        "04_who_blocked_me.py": ("print(hit)", 'per_detector[hit["detectorName"]] += 1'),
+        "05_spend_report.py": ("None", 'faig.cost_rankings(by="model", ws_id=WS)'),
+        "06_regex_playground.py": ("None", 'r"(?i)x"'),
+    }
+
+    def test_done_only_when_all_are_fixed(self):
+        check = load(REPO / "python/workshop_fixmes.py").fixed
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.assertFalse(check(folder))
+            for name, text in self.START.items():
+                (folder / name).write_text(text)
+            for name, (old, new) in self.FIXES.items():
+                self.assertFalse(check(folder), name)
+                (folder / name).write_text(self.START[name].replace(old, new))
+            self.assertFalse(check(folder), "no prompt was added")
+            red = folder / "02_red_team.py"
+            red.write_text(red.read_text().replace("# FIXME 2: add yours", "# FIXME 2: add yours\n 'mine'"))
+            self.assertTrue(check(folder))
+            red.write_text(red.read_text() + "oops(")
+            self.assertFalse(check(folder))
+
+
 class BrowserFirstStart(unittest.TestCase):
     def test_the_old_session_goes_once_and_only_on_a_lab_of_nobody(self):
         task = load(REPO / "python/tasks/browser_first_start.py")

@@ -62,7 +62,7 @@
           cd "$home" || continue
           [ -d faig-py ] && echo py-venv
           [ -e .config/pyfortiaigate/.env ] && echo py-settings
-          ls pyfortiaigate/examples/workshop/0*.py >/dev/null 2>&1 && ! grep -q FIXME pyfortiaigate/examples/workshop/0*.py && echo py-fixmes
+          python3 /opt/lab-host/python/workshop_fixmes.py pyfortiaigate/examples/workshop && echo py-fixmes
         done
         true
       changed_when: false
