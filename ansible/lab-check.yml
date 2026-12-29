@@ -57,7 +57,7 @@
       failed_when: false
     - name: progress
       ansible.builtin.shell: |
-        # The guide's SSH button signs in as root; the web desktop is admin.
+        # The SSH button in the guide signs in as root, the web desktop as admin.
         for home in /root /home/admin; do
           cd "$home" || continue
           [ -d faig-py ] && echo py-venv

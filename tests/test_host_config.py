@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -77,6 +78,14 @@ class FirefoxPolicy(unittest.TestCase):
                 self.assertEqual((lab.instance()["GATEWAY_URL"], lab.instance_field("GATEWAY_URL")), (gateway, gateway))
         policy = self.policy(GATEWAY_URL="")
         self.assertEqual((policy["Bookmarks"], "Homepage" in policy), ([], False))
+
+
+class Playbooks(unittest.TestCase):
+    def test_every_playbook_of_the_controller_loads(self):
+        for name in ("lab-check.yml", "lab.yml", "site.yml", "update-desktops.yml"):
+            run = subprocess.run(["ansible-playbook", "--syntax-check", "-i", "localhost,", str(REPO / "ansible" / name)],
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, f"{name}: {run.stdout[-300:]}{run.stderr[-300:]}")
 
 
 class NobodysLab(unittest.TestCase):
