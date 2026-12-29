@@ -125,6 +125,28 @@ class NobodysLab(unittest.TestCase):
             self.assertFalse(task.ENV_FILE.exists())
 
 
+class BrowserFirstStart(unittest.TestCase):
+    def test_the_old_session_goes_once_and_only_on_a_lab_of_nobody(self):
+        task = load(REPO / "python/tasks/browser_first_start.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / task.PROFILES / "x.default"
+            backups = profile / "sessionstore-backups"
+
+            def run(student, is_open=False):
+                backups.mkdir(parents=True, exist_ok=True)
+                (profile / "places.sqlite").write_text("kept")
+                with mock.patch.multiple(task, MARKER=Path(tmp) / "marker", browser_open=lambda: is_open), \
+                        mock.patch.multiple(task.lab, desktop_user=lambda: ("admin", tmp), instance_field={"STUDENT_ID": student}.get), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(task.main(), 0)
+                return backups.exists()
+            self.assertTrue(run("someone"))
+            self.assertTrue(run("student00", is_open=True))
+            self.assertFalse(run("student00"))
+            self.assertTrue(run("student00"))  # by now it's a student's own session
+            self.assertTrue((profile / "places.sqlite").exists())
+
+
 class DesktopTasks(unittest.TestCase):
     def test_terminal_task_runs_twice_on_a_desktop(self):
         task = load(REPO / "python/tasks/desktop_terminal.py")
