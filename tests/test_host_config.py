@@ -54,14 +54,29 @@ class ApplyRunsEveryTask(unittest.TestCase):
 
 
 class FirefoxPolicy(unittest.TestCase):
+    def policy(self, **inst):
+        return json.loads(load(REPO / "python/tasks/bookmarks.py").render(INSTANCE | inst))["policies"]
+
     def test_shape_firefox_accepts(self):
-        policy = json.loads(load(REPO / "python/tasks/bookmarks.py").render(INSTANCE))["policies"]
-        self.assertEqual(
-            [(b["Title"], b["URL"], b["Placement"]) for b in policy["Bookmarks"]],
-            [("FortiAIGate — goodguy", "https://gateway.example.com/ui", "toolbar"),
-             ("FortiGate — goodguy", "https://pod.example.com:13002", "toolbar")])
+        policy = self.policy()
+        self.assertEqual([(b["Title"], b["URL"], b["Placement"]) for b in policy["Bookmarks"]],
+                         [("FortiAIGate", "https://gateway.example.com/ui", "toolbar")])
         self.assertEqual(policy["Homepage"],
                          {"URL": INSTANCE["GATEWAY_URL"], "StartPage": "homepage"})
+
+    def test_badguy_has_the_sites_the_guide_opens_there(self):
+        self.assertEqual([b["URL"] for b in self.policy(STATION="badguy")["Bookmarks"]],
+                         ["https://gateway.example.com/ui", "https://chatgpt.com", "https://claude.ai", "https://gemini.google.com"])
+
+    def test_a_lab_without_its_student_does_not_use_the_gateway_of_the_image(self):
+        lab = load(REPO / "python/tasks/bookmarks.py").lab
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lab, "INSTANCE_FILE", Path(tmp) / "i"), \
+                mock.patch.dict(lab.os.environ, clear=True):
+            for student, gateway in (("student00", ""), ("student03", "https://old.example.com")):
+                lab.INSTANCE_FILE.write_text(f"STUDENT_ID={student}\nGATEWAY_URL=https://old.example.com\n")
+                self.assertEqual((lab.instance()["GATEWAY_URL"], lab.instance_field("GATEWAY_URL")), (gateway, gateway))
+        policy = self.policy(GATEWAY_URL="")
+        self.assertEqual((policy["Bookmarks"], "Homepage" in policy), ([], False))
 
 
 class DesktopTasks(unittest.TestCase):

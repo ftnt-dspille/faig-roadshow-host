@@ -69,7 +69,7 @@ def identity_lines(inst: dict) -> list[str]:
     theme = lab.station_theme(station)
     key = lab.key_name(inst)
     secret_state = "present" if lab.secret_field("STATION_KEY_SECRET") else "absent"
-    gateway = inst.get("GATEWAY_URL", "(unset)")
+    gateway = inst.get("GATEWAY_URL") or "(set when the lab gets its student)"
     lines = [f"  station   : {station} · {student or '(no student id)'}",
              f"  scenario  : {theme['scenario']}"]
     if station == "badguy":

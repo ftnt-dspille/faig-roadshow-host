@@ -9,6 +9,7 @@
 - /usr/local/bin/lab-terminal + a .desktop launcher on the Desktop and in
   /usr/local/share/applications (Whisker favorites deliberately skipped -
   panel XML is fiddly; keybind + desktop icon carry the UX, design §1.2).
+- A Web Browser icon on the Desktop, next to Lab Notes.
 - ~/.config/xfce4/helpers.rc names the terminal, files and browser apps. Without
   it the dock's icons ask the student to choose an application.
 - xfce4-terminal pastes several lines without a warning window.
@@ -49,6 +50,17 @@ Terminal=false
 Categories=System;TerminalEmulator;
 """
 
+
+BROWSER_ENTRY = """[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Web Browser
+Comment=Firefox
+Exec=firefox
+Icon=org.xfce.webbrowser
+Terminal=false
+Categories=Network;WebBrowser;
+"""
 
 HELPERS = "TerminalEmulator=xfce4-terminal\nFileManager=thunar\nWebBrowser=firefox\n"
 TERMINAL_SETTINGS = """<?xml version="1.1" encoding="UTF-8"?>
@@ -137,6 +149,9 @@ def main() -> int:
     if desktop.is_dir() and lab.write_if_different(
             desktop / "lab-terminal.desktop", DESKTOP_ENTRY, mode=0o755, owner=name):
         changed.append("launcher(Desktop)")
+    if desktop.is_dir() and lab.write_if_different(
+            desktop / "web-browser.desktop", BROWSER_ENTRY, mode=0o755, owner=name):
+        changed.append("browser icon")
     helpers = Path(home) / ".config" / "xfce4" / "helpers.rc"
     if helpers.parent.is_dir() and lab.write_if_different(helpers, HELPERS, owner=name):
         changed.append("helpers.rc")

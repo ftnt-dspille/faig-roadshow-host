@@ -75,7 +75,7 @@ convenient, not secret). The BYOD key is deliberately **not** here: it never
 exists on the pod — students create it themselves in ch0/ch1 and the handout
 owns that flow.
 
-Leave out the line of any device a pod doesn't have; its bookmark is dropped.
+Leave out the line of any device a pod doesn't have; nothing that needs it is set up.
 
 Both files are loaded by `sync.sh` into the apply environment. Missing fields
 make a task skip **cleanly** — never crash the sync — and the motd says
@@ -90,7 +90,7 @@ app binaries, lab-sync itself. Everything behavioral rides this repo:
 
 | Task family (`python/tasks/`) | What it does |
 |---|---|
-| `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-bookmarks.json`: bookmarks bar = gateway console, FGT/FMG/FAZ, handout; titles carry the station; first-run page killed |
+| `bookmarks.py` | renders `/etc/firefox/policies/policies.json` from `templates/firefox-bookmarks.json`: bookmarks bar = this lab's FortiAIGate, plus on badguy the public AI sites that Sam opens; first-run page killed. A lab whose student is still `student00` was not handed out yet, so the gateway saved in its image is not used |
 | `desktop_terminal.py` | `Ctrl+Alt+T` keybind (xfconf XML), `lab-terminal` launcher (Desktop + applications), default apps for the dock's icons, generated `/etc/lab-host/station-env.sh` (identity + window title), `.bashrc` source line |
 | `desktop_look.py` | renders `templates/wallpaper.svg` per station (goodguy teal/green, badguy red/amber, neutral = not provisioned) and points every backdrop at it (installs `librsvg2-common` once, or XFCE can't draw it) — the badguy seat is data, never a second image |
 | `desktop_notes.py` | **Lab Notes** icon: opens the guide's commands for this station, with Copy buttons. The page comes from the guide at `GUIDE_URL`; nothing of it is in this repo |
@@ -136,7 +136,7 @@ differ, or `lab_version` is empty, the lab came from an older image.
 
 Students turn it on themselves, but the lab's saved FortiGate config has it on. The lab controller turns it off once,
 during its first setup (`ansible/lab-tasks/10-connector-off-at-first-setup.yml`), and then leaves it alone: after a
-restart, an update, **Reset progress**, or a new install of the controller. If only the FortiGate is installed again
+restart, an update, a progress reset, or a new install of the controller. If only the FortiGate is installed again
 in a lab that is already set up, its connector is on again; turn it off by hand.
 
 ## Restarting a machine
@@ -149,6 +149,6 @@ in a lab that is already set up, its connector is on again; turn it off by hand.
 
 ## Using a lab for another class
 
-On the lab's status page, use **Reset progress**. It forgets which steps the student finished. A step that is still
+On the lab controller, run `sudo python3 /opt/lab-host/python/lab_status.py reset`. It forgets which steps the student finished. A step that is still
 set up in the lab counts again at the next check, so undo it first: the connector and the AI block on the FortiGate, and
 the Python chapter's files on ws-badguy. A new copy of a lab starts with nothing done.

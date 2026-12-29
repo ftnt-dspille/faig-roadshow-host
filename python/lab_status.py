@@ -2,12 +2,12 @@
 """The lab's health: checked by its own controller (svc-onboard), for its own devices only.
 
     lab_status.py check     sign in to every device with Ansible and write /var/lib/lab-host/status.json
+    lab_status.py reset     forget the student's progress, for the next class in the same lab (not on the page: students see it)
     lab_status.py serve     the status page, its JSON and its buttons, on port 8080
 
     GET  /              the page
     GET  /status.json   the same as JSON (see build() for the format)
     POST /check         run the health check now
-    POST /reset         forget the student's progress, for the next class in the same lab
     POST /update        look for a new released version of this repo and apply it here and on the desktops
 
 Reading is open, for the instructor's page, so nothing secret or sensitive goes in. The buttons ask for the class
@@ -257,8 +257,7 @@ button:hover,.do a:hover{{background:#3b3b3b}}.main{{background:#3b5bdb;border-c
 <header>FortiAIGate workshop<span>{lab}</span></header><main>
 <div class="card top"><i class="dot {cls}"></i><div><b>{summary}</b><span class=dim>{checked}</span></div></div>
 <div class=do><form method=post action=check><button class=main>Check again</button></form>
-<form method=post action=update><button>Get lab updates</button></form>
-<form method=post action=reset onsubmit="return confirm('Forget the progress in this lab?')"><button>Reset progress</button></form></div>
+<form method=post action=update><button>Get lab updates</button></form></div>
 <section class=card><h2>Machines</h2>{machines}</section>
 <section class=card><h2>Progress</h2>{progress}</section></main></html>"""
 
@@ -336,17 +335,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
             self.reply(403, "Use the buttons on the status page.")
         elif self.signed_in():
-            if self.path not in (*ACTIONS, "/reset"):
+            if self.path not in ACTIONS:
                 self.reply(404, "Not here")
                 return
-            if self.path == "/reset":
-                reset()
-            subprocess.run(["systemctl", "start", "--no-block", ACTIONS.get(self.path, ACTIONS["/check"])], check=False)
+            subprocess.run(["systemctl", "start", "--no-block", ACTIONS[self.path]], check=False)
             self.reply(303, Location="./")
 
 
 def main() -> int:
     if sys.argv[1:] == ["check"]:
+        return check()
+    if sys.argv[1:] == ["reset"]:
+        reset()
+        print("lab_status: progress forgotten")
         return check()
     if sys.argv[1:] == ["serve"]:
         ThreadingHTTPServer(("", PORT), Handler).serve_forever()

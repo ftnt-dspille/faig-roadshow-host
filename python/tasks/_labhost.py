@@ -93,6 +93,10 @@ def read_env_file(path) -> dict:
     return values
 
 
+# The lab image's own student. A lab that nobody was given yet still has the gateway address the image was saved with.
+UNASSIGNED = "student00"
+
+
 def _field(name, env_file):
     value = os.environ.get(name, "").strip()
     if value:
@@ -102,6 +106,8 @@ def _field(name, env_file):
 
 def instance_field(name: str) -> str:
     """Read one non-secret instance field (env first, then instance.env)."""
+    if name == "GATEWAY_URL" and _field("STUDENT_ID", INSTANCE_FILE) == UNASSIGNED:
+        return ""
     return _field(name, INSTANCE_FILE)
 
 
@@ -121,6 +127,8 @@ def instance() -> dict:
                 "FGT_URL", "FMG_URL", "FAZ_URL", "HANDOUT_URL"):
         if not merged.get(key):
             merged[key] = os.environ.get(key, "").strip()
+    if merged["STUDENT_ID"] == UNASSIGNED:
+        merged["GATEWAY_URL"] = ""
     return merged
 
 

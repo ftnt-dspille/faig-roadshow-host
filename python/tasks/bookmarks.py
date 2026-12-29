@@ -3,8 +3,8 @@
 boot from the repo's bookmark list plus this VM's instance.env (design §1.3).
 
 The mechanism is the point: repo list + per-VM instance data -> rendered
-policy, so a pod URL fix is a lab-sync run, not a rebuild. Bookmarks whose
-instance field is missing are dropped; with no instance data at all the task
+policy, so a new address is a lab-sync run, not a rebuild. Bookmarks whose
+instance field is missing are dropped; on a machine with no station the task
 skips and leaves any existing policy alone.
 
 Firefox reads /etc/firefox/policies/policies.json. The image runs the snap
@@ -19,33 +19,23 @@ import _labhost as lab
 
 DEST = Path("/etc/firefox/policies/policies.json")
 BOOKMARKS = lab.repo_root() / "templates" / "firefox-bookmarks.json"
-URL_FIELDS = ("GATEWAY_URL", "FGT_URL", "FMG_URL", "FAZ_URL", "HANDOUT_URL")
 
 
-def build_bookmarks(specs: list, station: str) -> list:
+def build_bookmarks(specs: list, inst: dict) -> list:
     out = []
     for spec in specs:
-        field = spec.get("field")
-        if not field:
-            continue
-        url = (spec.get("instance") or {}).get(field, "")
-        if not url:
-            continue
-        title = spec["title"].replace("{{ STATION }}", station)
-        out.append({"Title": title, "URL": url.rstrip("/") + spec.get("suffix", ""),
-                    "Placement": "toolbar"})
+        url = spec.get("url") or inst.get(spec.get("field", ""), "")
+        if url and spec.get("station") in (None, inst.get("STATION")):
+            out.append({"Title": spec["title"], "URL": url.rstrip("/") + spec.get("suffix", ""),
+                        "Placement": "toolbar"})
     return out
 
 
 def render(inst: dict) -> str:
-    station = inst.get("STATION", "")
-    specs = json.loads(BOOKMARKS.read_text())
-    for spec in specs:
-        spec["instance"] = inst
     # Names and shapes per https://mozilla.github.io/policy-templates/ - Firefox
     # silently drops a policy whose shape is wrong.
     policies = {
-        "Bookmarks": build_bookmarks(specs, station),
+        "Bookmarks": build_bookmarks(json.loads(BOOKMARKS.read_text()), inst),
         # On a new profile Firefox's own defaults overwrite the first of ours.
         "NoDefaultBookmarks": True,
         "DisplayBookmarksToolbar": "always",
@@ -61,8 +51,8 @@ def render(inst: dict) -> str:
 
 def main() -> int:
     inst = lab.instance()
-    if not any(inst.get(f) for f in URL_FIELDS):
-        print("bookmarks: OK no instance URLs on this VM; policy left alone")
+    if not inst.get("STATION"):
+        print("bookmarks: OK no station on this VM; policy left alone")
         return 0
     try:
         rendered = render(inst)
