@@ -134,10 +134,11 @@ differ, or `lab_version` is empty, the lab came from an older image.
 
 ## The FortiAIGate connector on a new lab
 
-Students turn it on themselves, but the lab's saved FortiGate config has it on. The lab controller turns it off once,
-during its first setup (`ansible/lab-tasks/10-connector-off-at-first-setup.yml`), and then leaves it alone: after a
-restart, an update, a progress reset, or a new install of the controller. If only the FortiGate is installed again
-in a lab that is already set up, its connector is on again; turn it off by hand.
+Students point it at their own gateway. Until then it is on with the address `not-set.invalid`, which leads nowhere: this
+FortiOS build starts the connector's process only when the FortiGate boots with the connector on, so a connector that is off
+doesn't work after a restart, whatever the student types. A lab saved with a real gateway gets that address taken out once,
+during the lab controller's first setup (`ansible/lab-tasks/10-connector-ready-at-first-setup.yml`). To give a lab back
+its starting state by hand, set the server to `not-set.invalid` and leave the status on.
 
 ## Restarting a machine
 

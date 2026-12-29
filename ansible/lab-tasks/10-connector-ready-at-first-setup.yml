@@ -1,11 +1,13 @@
 ---
-# Students turn on the FortiGate's FortiAIGate connector themselves, but the lab's saved FortiGate config has it on.
-# This turns it off once, while a new lab sets itself up, and never again: not after a restart, an update, a progress
-# reset or a new install of the lab controller alone. Both have to be true, or it leaves the FortiGate as it is:
+# Students point the FortiGate's FortiAIGate connector at their gateway themselves. Until then it's on, with an address
+# that leads nowhere: this FortiOS build starts the connector's process only when it boots with the connector on, so one
+# that is off stops working for good after a restart. A lab whose saved config names a real gateway gets that address
+# taken out here, once, while it sets itself up, and never again: not after a restart, an update, a progress reset or a
+# new install of the lab controller alone. Both have to be true, or it leaves the FortiGate as it is:
 #   - this machine finished its first setup less than half an hour ago, and has no marker from an earlier run
 #   - the FortiGate has been up for less than three hours, so it's as new as this machine
 # Either way it writes the marker. Without an answer from the FortiGate it fails, and the next run tries again.
-- name: The FortiAIGate connector is off when a new lab starts
+- name: The FortiAIGate connector has no gateway yet when a new lab starts
   hosts: fortigates
   gather_facts: false
   vars:
@@ -13,6 +15,7 @@
     marker: /var/lib/lab-host/connector-first-setup
     setup_done: /fabric/logs/onboard-done
     new_for_minutes: 30
+    no_gateway: not-set.invalid
     fortigate_new_for_minutes: 180
     fortigate_cli: [sshpass, -e, ssh, -o, StrictHostKeyChecking=no, -o, UserKnownHostsFile=/dev/null, -o, ConnectTimeout=10,
                     -o, PubkeyAuthentication=no, "{{ ansible_user }}@{{ ansible_host }}"]
@@ -49,24 +52,26 @@
           vars:
             up: "{{ before.stdout | regex_search('Uptime:\\s+(\\d+) days,\\s+(\\d+) hours,\\s+(\\d+) minutes', '\\1', '\\2', '\\3') }}"
 
-        - name: Turn the connector off
+        - name: Take the gateway out of the connector
           when:
             - setup_minutes | int < new_for_minutes
             - fortigate_minutes | int < fortigate_new_for_minutes
             - before.stdout is search('set status enable')
+            - before.stdout is not search(no_gateway)
           ansible.builtin.command:
             argv: "{{ fortigate_cli }}"
             stdin: |
               config system fortiaigate
-              set status disable
+              set status enable
+              set server "{{ no_gateway }}"
               end
               show system fortiaigate
-          register: turned_off
+          register: taken_out
           changed_when: true
-          failed_when: turned_off.stdout is search('set status enable') or turned_off.stdout is not search('config system fortiaigate')
+          failed_when: taken_out.stdout is not search('set server "?' ~ no_gateway)
 
         - name: Leave the marker, so this never runs again here
           ansible.builtin.copy:
             dest: "{{ marker }}"
             mode: "0644"
-            content: "{{ 'turned off' if turned_off is changed else 'left as it was' }}, {{ setup_minutes }} minutes after the first setup, FortiGate up for {{ fortigate_minutes }} minutes\n"
+            content: "{{ 'gateway taken out' if taken_out is changed else 'left as it was' }}, {{ setup_minutes }} minutes after the first setup, FortiGate up for {{ fortigate_minutes }} minutes\n"
