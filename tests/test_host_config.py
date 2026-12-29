@@ -88,6 +88,14 @@ class NobodysLab(unittest.TestCase):
         self.enterContext(mock.patch.object(task.lab, "read_env_file", lambda p: {"GATEWAY_KEY_ID": "badguy-student09"}))
         return task
 
+    def test_the_controller_checks_both_desktops_without_a_setup(self):
+        lab = load(REPO / "python/tasks/bookmarks.py").lab
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lab, "INSTANCE_FILE", Path(tmp) / "i"), \
+                mock.patch.dict(lab.os.environ, clear=True):
+            self.assertRegex(lab.instance_field("LAB_DESKTOPS"), "^ws-goodguy=.* ws-badguy=")
+            lab.INSTANCE_FILE.write_text("LAB_DESKTOPS=mine=192.0.2.1\n")
+            self.assertEqual(lab.instance_field("LAB_DESKTOPS"), "mine=192.0.2.1")
+
     def test_wallpaper_terminal_and_motd_name_nobody(self):
         look, terminal, motd = self.task("desktop_look"), self.task("desktop_terminal"), self.task("motd")
         with mock.patch.object(motd.lab, "desktop_user", lambda: ("admin", "/home/admin")):
@@ -199,7 +207,7 @@ class LabStatus(unittest.TestCase):
     def test_the_lab_says_which_image_it_came_from(self):
         latest = (REPO / "LAB_VERSION").read_text().strip()
         self.assertRegex(latest, r"^\d+\.\d+\.\d+$")
-        self.assertEqual((self.build()["lab_version"], self.build()["latest_lab_version"]), ("", latest))
+        self.assertEqual((self.build()["lab_version"], self.build()["latest_lab_version"]), ("1.0.0", latest))
         status = self.task.build(self.hosts, [], {}, True, {"LAB_VERSION": "1.0.0"}, {})
         self.assertEqual(status["lab_version"], "1.0.0")
 

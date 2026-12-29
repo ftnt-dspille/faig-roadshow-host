@@ -189,7 +189,7 @@ def build(hosts: dict, seats: list, sync: dict, setup_done: bool, instance: dict
         "login": instance.get("STUDENT_LOGIN", ""),
         "time": now(),
         "version": f"{own['commit'] or 'none yet'} ({'worked' if own['ok'] else own['why']})",
-        "lab_version": instance.get("LAB_VERSION", ""),  # the image this lab was copied from
+        "lab_version": instance.get("LAB_VERSION") or lab.CONTROLLER_DEFAULTS["LAB_VERSION"],  # the image this lab was copied from
         "latest_lab_version": latest_version(),
         "setup_done": setup_done,
         "ok": setup_done and all(d["ok"] for d in devices) and all(u["ok"] for u in updates),

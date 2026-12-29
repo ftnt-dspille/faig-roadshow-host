@@ -95,6 +95,8 @@ def read_env_file(path) -> dict:
 
 # The lab image's own student. A lab that nobody was given yet still has the gateway address the image was saved with.
 UNASSIGNED = "student00"
+# What the lab controller works with when nobody ran a setup on it: it has no instance.env in the image.
+CONTROLLER_DEFAULTS = {"LAB_DESKTOPS": "ws-goodguy=10.254.254.7 ws-badguy=10.254.254.6", "LAB_VERSION": "1.0.0"}
 
 
 def _field(name, env_file):
@@ -108,7 +110,7 @@ def instance_field(name: str) -> str:
     """Read one non-secret instance field (env first, then instance.env)."""
     if name == "GATEWAY_URL" and _field("STUDENT_ID", INSTANCE_FILE) == UNASSIGNED:
         return ""
-    return _field(name, INSTANCE_FILE)
+    return _field(name, INSTANCE_FILE) or CONTROLLER_DEFAULTS.get(name, "")
 
 
 def secret_field(name: str) -> str:
