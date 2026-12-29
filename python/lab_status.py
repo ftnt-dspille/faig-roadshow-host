@@ -167,6 +167,14 @@ def progress(true_now: set, before: dict, student: str, hosts: dict | None = Non
     return {"student": student, "since": since, "seen": seen}
 
 
+def latest_version() -> str:
+    """The image new labs should come from: LAB_VERSION in this repo, which every lab updates by itself."""
+    try:
+        return (HERE.parent / "LAB_VERSION").read_text().strip()
+    except OSError:
+        return ""
+
+
 def build(hosts: dict, seats: list, sync: dict, setup_done: bool, instance: dict, seen: dict) -> dict:
     """The JSON. The instructor's page reads it: keys may be added, but these stay. `ok` is true, false, or null when it
     isn't known. `time` is UTC; `when` is in milliseconds since 1970."""
@@ -181,6 +189,8 @@ def build(hosts: dict, seats: list, sync: dict, setup_done: bool, instance: dict
         "login": instance.get("STUDENT_LOGIN", ""),
         "time": now(),
         "version": f"{own['commit'] or 'none yet'} ({'worked' if own['ok'] else own['why']})",
+        "lab_version": instance.get("LAB_VERSION", ""),  # the image this lab was copied from
+        "latest_lab_version": latest_version(),
         "setup_done": setup_done,
         "ok": setup_done and all(d["ok"] for d in devices) and all(u["ok"] for u in updates),
         "devices": devices,

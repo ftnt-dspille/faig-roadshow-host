@@ -152,6 +152,13 @@ class LabStatus(unittest.TestCase):
         self.assertIn("The lab is ready", self.task.page(status, []))
         self.assertFalse(self.build(setup_done=False)["ok"])
 
+    def test_the_lab_says_which_image_it_came_from(self):
+        latest = (REPO / "LAB_VERSION").read_text().strip()
+        self.assertRegex(latest, r"^\d+\.\d+\.\d+$")
+        self.assertEqual((self.build()["lab_version"], self.build()["latest_lab_version"]), ("", latest))
+        status = self.task.build(self.hosts, [], {}, True, {"LAB_VERSION": "1.0.0"}, {})
+        self.assertEqual(status["lab_version"], "1.0.0")
+
     def test_what_goes_wrong_is_named(self):
         self.hosts["fgt"]["license"]["meta"]["results"]["vm"]["valid"] = False
         self.hosts["fmg"]["status"] = {"unreachable": True}

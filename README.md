@@ -125,6 +125,13 @@ To have it at once, use **Get lab updates** on the lab's status page. `/var/lib/
 says which version it has and whether it worked; the status page shows it for all of them. If git can't be reached or
 a task fails, the lab keeps running as it was, and the machine tries again ten minutes later.
 
+## The lab's version
+
+`LAB_VERSION` is the version of the lab image that new labs should come from. It is also shown in Fabric Studio's
+Version column, and a copy keeps it. Raise it only when a new image is made, not for each release. `status.json` on a
+lab's status page has both: `lab_version`, the image the lab came from, and `latest_lab_version`, this file. When they
+differ, or `lab_version` is empty, the lab came from an older image.
+
 ## The FortiAIGate connector on a new lab
 
 Students turn it on themselves, but the lab's saved FortiGate config has it on. The lab controller turns it off once,
