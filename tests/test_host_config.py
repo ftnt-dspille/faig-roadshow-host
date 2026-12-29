@@ -204,6 +204,10 @@ class LabStatus(unittest.TestCase):
         self.assertIn("The lab is ready", self.task.page(status, []))
         self.assertFalse(self.build(setup_done=False)["ok"])
 
+    def test_the_python_chapter_counts_where_students_do_it(self):
+        ran = {"progress": {"rc": 0, "stdout": "py-venv"}}
+        self.assertEqual((self.task.reached({"ws-goodguy": ran}), self.task.reached({"ws-badguy": ran})), ({"py-venv"}, set()))
+
     def test_the_lab_says_which_image_it_came_from(self):
         latest = (REPO / "LAB_VERSION").read_text().strip()
         self.assertRegex(latest, r"^\d+\.\d+\.\d+$")

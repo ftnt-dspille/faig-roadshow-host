@@ -113,7 +113,7 @@ GENERATIVE_AI = "36"  # the FortiGate's application category
 STEPS = (
     ("ai-block", "1", "Public AI sites are blocked on the FortiGate"),
     ("fgt-connector", "FortiGate connector", "FortiAIGate authorized the FortiGate"),
-    ("py-venv", "Bonus Python", "The Python tools are installed on ws-badguy"),
+    ("py-venv", "Bonus Python", "The Python tools are installed on ws-goodguy"),
     ("py-settings", "Bonus Python", "faig has its settings"),
     ("py-fixmes", "Bonus Python", "Every FIXME in the scripts is fixed"),
 )
@@ -132,7 +132,7 @@ def blocks_ai(text: str) -> bool:
 def reached(hosts: dict) -> set:
     """The steps that are true right now."""
     gate = (hosts.get("fgt", {}).get("progress", {}).get("stdout") or "").replace("\r", "")
-    shown = {step for step in (hosts.get("ws-badguy", {}).get("progress", {}).get("stdout") or "").split()}
+    shown = {step for step in (hosts.get("ws-goodguy", {}).get("progress", {}).get("stdout") or "").split()}
     if blocks_ai(gate.split("config system fortiaigate")[0]):
         shown.add("ai-block")
     connector = re.search(r"config system fortiaigate\n(.*?)\nend", gate, re.S)
