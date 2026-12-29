@@ -125,6 +125,13 @@ To have it at once, use **Get lab updates** on the lab's status page. `/var/lib/
 says which version it has and whether it worked; the status page shows it for all of them. If git can't be reached or
 a task fails, the lab keeps running as it was, and the machine tries again ten minutes later.
 
+## The FortiAIGate connector on a new lab
+
+Students turn it on themselves, but the lab's saved FortiGate config has it on. The lab controller turns it off once,
+during its first setup (`ansible/lab-tasks/10-connector-off-at-first-setup.yml`), and then leaves it alone: after a
+restart, an update, **Reset progress**, or a new install of the controller. If only the FortiGate is installed again
+in a lab that is already set up, its connector is on again; turn it off by hand.
+
 ## Restarting a machine
 
 - **The lab controller (`svc-onboard`):** power it off and on in Fabric Studio, or with
