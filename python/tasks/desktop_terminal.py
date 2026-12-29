@@ -72,7 +72,7 @@ TERMINAL_SETTINGS = """<?xml version="1.1" encoding="UTF-8"?>
 
 
 def station_env_text(inst: dict) -> str:
-    station, student = inst.get("STATION", ""), inst.get("STUDENT_ID", "")
+    station, student = inst.get("STATION", ""), lab.student(inst)
     title = " · ".join(part for part in (station, student) if part)
     subs = {
         "REV": lab.rev(),

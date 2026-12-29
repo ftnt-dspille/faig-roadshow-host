@@ -29,12 +29,12 @@ TEMPLATE = lab.repo_root() / "templates" / "wallpaper.svg"
 def wallpaper_text(inst: dict) -> str:
     station = inst.get("STATION", "")
     theme = lab.station_theme(station)
-    student = inst.get("STUDENT_ID", "")
+    student = lab.student(inst)
     if station:
         headline = f"{station.upper()} STATION"
         key = lab.key_name(inst)
         subline = f"{student} · key {key}" if student and key \
-            else (student or "seat identity pending")
+            else (student or ("" if inst.get("STUDENT_ID") else "seat identity pending"))
     else:
         headline = "STATION NOT PROVISIONED"
         subline = "write /etc/lab-host/instance.env (see the repo README)"

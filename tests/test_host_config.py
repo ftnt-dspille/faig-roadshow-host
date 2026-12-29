@@ -79,6 +79,35 @@ class FirefoxPolicy(unittest.TestCase):
         self.assertEqual((policy["Bookmarks"], "Homepage" in policy), ([], False))
 
 
+class NobodysLab(unittest.TestCase):
+    """Every copy of the image is student00 and shows no student, key or gateway."""
+    INST = INSTANCE | {"STATION": "badguy", "STUDENT_ID": "student00", "GATEWAY_URL": ""}
+
+    def task(self, name):
+        task = load(REPO / f"python/tasks/{name}.py")
+        self.enterContext(mock.patch.object(task.lab, "read_env_file", lambda p: {"GATEWAY_KEY_ID": "badguy-student09"}))
+        return task
+
+    def test_wallpaper_terminal_and_motd_name_nobody(self):
+        look, terminal, motd = self.task("desktop_look"), self.task("desktop_terminal"), self.task("motd")
+        with mock.patch.object(motd.lab, "desktop_user", lambda: ("admin", "/home/admin")):
+            texts = [look.wallpaper_text(self.INST), terminal.station_env_text(self.INST), "\n".join(motd.identity_lines(self.INST))]
+        for text in texts:
+            self.assertNotRegex(text, r"student\d|pending|example\.com")
+        self.assertIn("BADGUY STATION", texts[0])
+        self.assertIn("student03 · key", look.wallpaper_text(self.INST | {"STUDENT_ID": "student03"}))
+
+    def test_the_forwarder_to_the_gateway_of_the_image_stops_once(self):
+        task = load(REPO / "python/tasks/faig_forwarder.py")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(task, "ENV_FILE", Path(tmp) / "f"), \
+                mock.patch.object(task, "systemctl") as ctl, contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(task.lab, "instance_field", {"STUDENT_ID": "student00"}.get):
+            task.ENV_FILE.write_text("UPSTREAM_URL=https://old.example.com\n")
+            self.assertEqual((task.main(), task.main()), (0, 0))
+            ctl.assert_called_once_with("disable", "--now", "faig-forwarder")
+            self.assertFalse(task.ENV_FILE.exists())
+
+
 class DesktopTasks(unittest.TestCase):
     def test_terminal_task_runs_twice_on_a_desktop(self):
         task = load(REPO / "python/tasks/desktop_terminal.py")

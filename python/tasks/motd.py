@@ -65,13 +65,15 @@ def identity_lines(inst: dict) -> list[str]:
             "              write /etc/lab-host/instance.env (see the repo README) -",
             "              the desktop stays visibly broken until then, by design",
         ]
-    station, student = inst.get("STATION", ""), inst.get("STUDENT_ID", "")
+    station, student = inst.get("STATION", ""), lab.student(inst)
     theme = lab.station_theme(station)
     key = lab.key_name(inst)
     secret_state = "present" if lab.secret_field("STATION_KEY_SECRET") else "absent"
     gateway = inst.get("GATEWAY_URL") or "(set when the lab gets its student)"
     lines = [f"  station   : {station} · {student or '(no student id)'}",
              f"  scenario  : {theme['scenario']}"]
+    if station and inst.get("STUDENT_ID") and not student:  # nobody's lab yet: the same text on every copy
+        return [f"  station   : {station}", lines[1], "  gateway   : your instructor gives you its address"]
     if station == "badguy":
         lines.append("              story seeds + shadow-AI stub installed "
                      "(inert; capstone arms them)")

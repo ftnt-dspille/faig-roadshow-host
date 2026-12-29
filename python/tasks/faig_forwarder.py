@@ -38,6 +38,11 @@ def systemctl(*args: str) -> str:
 
 def main() -> int:
     gateway = lab.instance_field("GATEWAY_URL")
+    if not gateway and lab.instance_field("STUDENT_ID") == lab.UNASSIGNED and ENV_FILE.is_file():
+        systemctl("disable", "--now", SERVICE)  # it still points at the gateway the image was saved with
+        ENV_FILE.unlink()
+        print("faig_forwarder: CHANGED stopped; this lab has no gateway")
+        return 0
     if not gateway:
         print("faig_forwarder: OK no GATEWAY_URL on this VM; service left alone")
         return 0

@@ -136,8 +136,16 @@ def station_theme(station: str) -> dict:
     return STATION_THEMES.get(station, NEUTRAL_THEME)
 
 
+def student(inst: dict) -> str:
+    """Whose lab this is, or "" while it is nobody's: every copy of the image starts the same."""
+    name = inst.get("STUDENT_ID", "")
+    return "" if name == UNASSIGNED else name
+
+
 def key_name(inst: dict) -> str:
     """The station key's name on the gateway (display only, not the secret)."""
+    if inst.get("STUDENT_ID") == UNASSIGNED:  # the image still has the name of an earlier student's key
+        return ""
     for source in (os.environ.get("GATEWAY_KEY_ID", "").strip(),
                    read_env_file(SECRETS_FILE).get("GATEWAY_KEY_ID", ""),
                    read_env_file(INSTANCE_FILE).get("GATEWAY_KEY_ID", "")):

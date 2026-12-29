@@ -290,7 +290,7 @@ def page(status: dict, busy: list) -> str:
     wrong = sum("dot bad" in r for r in rows)
     ok, ready = status.get("ok"), status.get("setup_done")
     return PAGE.format(
-        lab=html.escape(status.get("student", "")), cls="good" if ok else "bad" if ready else "wait",
+        lab=html.escape(lab.student({"STUDENT_ID": status.get("student", "")}) or "Your lab"), cls="good" if ok else "bad" if ready else "wait",
         summary="No check has finished yet" if not status else "The lab is ready" if ok else "The lab is still setting itself up"
         if not ready else f"{wrong} machine{'s' if wrong != 1 else ''} need{'s' if wrong == 1 else ''} attention",
         refresh='<meta http-equiv=refresh content=10>' if busy or not status else "",
